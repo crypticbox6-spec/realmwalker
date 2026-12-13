@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<defs>
+ <radialGradient id="glow" cy=".62"><stop stop-color="#ffb638"/><stop offset=".58" stop-color="#752e19"/><stop offset="1" stop-color="#211321"/></radialGradient>
+ <linearGradient id="flame" x2="0" y2="1"><stop stop-color="#ffe776"/><stop offset=".5" stop-color="#ff8a17"/><stop offset="1" stop-color="#c42310"/></linearGradient>
+ <g id="log" stroke="#35160c" stroke-width="3"><rect x="12" y="71" width="76" height="15" rx="6" fill="#854124"/><path d="M19 74H77M37 81H67" stroke="#cf7740"/><ellipse cx="82" cy="78.5" rx="6" ry="7.5" fill="#ffce76"/><ellipse cx="82" cy="78.5" rx="2" ry="4" fill="#884124" stroke="none"/></g>
+</defs>
+<path fill="url(#glow)" d="M0 0H100V100H0z"/>
+<g fill="#ffdb69"><path d="M18 20l2 6 5 2-5 2-2 6-2-6-5-2 5-2zM78 8l1 4 4 1-4 1-1 5-1-5-4-1 4-1z"/><circle cx="87" cy="46" r="2"/><circle cx="33" cy="17" r="2"/></g>
+<use href="#log" transform="rotate(-17 50 79)"/>
+<path d="M46 76Q12 72 25 39L35 51C30 30 55 27 46 6Q69 18 62 43Q72 36 70 27C93 57 73 77 46 76Z" fill="url(#flame)" stroke="#ffba37" stroke-width="2"/>
+<path d="M49 75Q29 71 39 51L45 59C41 46 52 45 52 31Q61 42 57 55L67 47Q71 71 49 75" fill="#ffdd3b"/>
+<path d="M51 52Q32 76 53 74Q63 70 51 52" fill="#ffffce"/>
+<use href="#log" transform="translate(100 0) scale(-1 1) rotate(-17 50 79)"/>
+</svg>

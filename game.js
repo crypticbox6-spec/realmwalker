@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),key='realmwalker.road.1'
-const s={tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+const s={camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{}
 s.melee??=s.combat||0
 delete s.combat
@@ -13,7 +13,7 @@ window.wardenGear=()=>({head:s.head,body:s.body})
 const armor=()=>s.head*2+s.body*4
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const art=(i,cls='')=>i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
+const art=(i,cls='')=>i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
@@ -86,7 +86,7 @@ function draw(){
  if(s.foe?.boss&&s.foe.slot!==cycle())s.foe=null
  $('questBadge').hidden=!quests.some(ready)
  const f=s.foe
- window.realm?.foe?.(f?.boss?null:f?.icon)
+ window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial)
  $('encounter').hidden=!f
  $('encounter').innerHTML=f?art(f.icon)+'<span>'+f.name+' · Lv '+f.level+'</span>':''
 }
@@ -101,7 +101,7 @@ const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
  potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],pelts:[5,'Wolf pelts',12],
- helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
+ bigLogs:[13,'Big Logs',0],helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
 }
 const skills=[
  ['melee',20,'Melee','Land melee attacks. Higher levels increase damage.'],
@@ -112,7 +112,8 @@ const skills=[
  ['travel',25,'Exploration','Explore on foot with GPS enabled.'],
  ['bossing',26,'Bossing','Defeat tavern bosses to gain XP and bonus boss damage.'],
  ['craft',27,'Crafting','Turn supplies into equipment or remedies.'],
- ['mining',28,'Mining','Tap a veined rock on the map and break it for ore.']
+ ['mining',28,'Mining','Tap a veined rock on the map and break it for ore.'],
+ ['camping',29,'Camping','Light a fire with 10 Big Logs.']
 ]
 const quests=[
  ['trail','First steps','Walk 100 m',5,100,20],
@@ -163,6 +164,7 @@ function makeItem(i){
  workshop(items[k][1]+' · +'+xp+' Crafting XP')
 }
 function skillInfo(index){
+ if(index===9)return campPanel()
  if(index===7)return workshop()
  const [k,i,n,help]=skills[index]
  show(n,art(i,'large')+bar(lvl(s[k])===100?100:s[k]%100,100)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
@@ -205,16 +207,17 @@ function workHit(e){
  if(h.hits<h.goal)return
  if(h.o.kind!=='forest'&&!window.realm.collect(h.o))return
  const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs',xp=gain(h.skill,h.rock?22:18)
+ if(!h.rock)s.bigLogs++
  progress(h.rock?'ore':'timber');s[k]+=count;draw();harvest=null
  setTimeout(()=>{
   if(!$('sheet').open||$('workFace')!==face)return
-  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+' · +'+xp+' XP</p>',(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn('Return to map','hide()'))
+  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn('Return to map','hide()'))
  },340)
 }
 
 function panel(id,msg=''){
  page=id
- if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory on this device. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
+ if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
   show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(12-slots.length)+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 12 stacks')
@@ -242,7 +245,7 @@ function panel(id,msg=''){
  }
 }
 const prices={helm:45,armor:100,potions:12}
-const guilds={melee:'Iron Vigil',range:'Kestrel Watch',magic:'Ember Circle',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
+const guilds={camping:'Ember Keepers',melee:'Iron Vigil',range:'Kestrel Watch',magic:'Ember Circle',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
 function gain(k,x){const xp=Math.round(x*(s.guild===k?1.25:1));s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
@@ -260,6 +263,7 @@ function gear(slot,k){
 }
 function equip(k){if(!s[k])return;const slot=k==='helm'?'head':'body';s[slot]=s[slot]?0:1;draw();panel('equipment')}
 function item(k){
+ if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=['fish','potions','bandages','ether'].includes(k),wear=k==='helm'||k==='armor'
  show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?k==='ether'?'Restores 40 MP':'Restores '+(k==='potions'?45:20)+' HP':wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
@@ -281,25 +285,46 @@ function bossFor(id){
 }
 const validFix=()=>live()&&lastFix>0&&accuracyM<=25&&Date.now()-lastFix<90000
 const inReach=o=>validFix()&&window.realm.range(o)<=65
-function siteName(o){return o.kind==='tree'?'Ancient oak':o.kind==='rock'?'Iron outcrop': o.kind==='inn'?'The Golden Stag':o.kind==='fish'?'Fishing waters':'Enchanted forest'}
+function siteName(o){return o.kind==='camp'?'Your campfire': o.kind==='tree'?'Ancient oak':o.kind==='rock'?'Iron outcrop': o.kind==='inn'?'The Golden Stag':o.kind==='fish'?'Fishing waters':'Enchanted forest'}
 let siteList=[]
 function onSites(list,scouting){
  if(scouting||!validFix()||document.hidden)return
  const inn=list.find(o=>o.kind==='inn'&&inReach(o))
  if(inn)recoverAt=inn
  if(!inn){if(!list.some(o=>o.id===arrival&&window.realm.range(o)<85))arrival='';return}
- if(list.some(o=>o.id===arrival&&window.realm.range(o)<85)||$('sheet').open||s.foe)return
+ if(list.some(o=>o.id===arrival&&window.realm.range(o)<85)||$('sheet').open||engaged())return
  arrival=inn.id
  visitSite(inn)
 }
 function nearbyPanel(){
- siteList=window.realm.sites().sort((a,b)=>window.realm.range(a)-window.realm.range(b)).slice(0,10)
- show('Nearby',siteList.map((o,i)=>{
+ siteList=window.realm.sites().filter(o=>o.kind!=='camp').sort((a,b)=>window.realm.range(a)-window.realm.range(b)).slice(0,10)
+ if(currentCamp()&&lastFix)siteList.unshift(camp)
+ const setup=currentCamp()&&lastFix?'':row(29,'Camping',s.bigLogs+' / 10 Big Logs',btn('Set up','campPanel()','buy'))
+ const list=siteList.map((o,i)=>{
   const boss=o.kind==='inn'&&bossFor(o.id)
-  return row(o.kind==='rock'?28:o.kind==='tree'?23:boss?boss.icon:o.kind==='inn'?7:o.kind==='fish'?12:11,boss?boss.name+' · Lv '+boss.level:siteName(o),Math.round(window.realm.range(o))+' m'+(o.label?' · '+esc(o.label):''),btn('View','visitSite(siteList['+i+'])','buy'))
- }).join('')||'<p>Explore to discover shops, parks and water.</p>',btn('Map guide','mapInfo()'),'Within the map area')
+  const label=boss?boss.name+' · Lv '+boss.level:siteName(o)
+  const detail=Math.round(window.realm.range(o))+' m'+(o.label?' · '+esc(o.label):'')
+  const actions=btn('View','focusSite('+i+',false)','buy')+btn('Track','focusSite('+i+',true)','buy')
+  const access=inReach(o)||o.kind==='camp'?btn('Open','visitSite(siteList['+i+'])','buy'):''
+  return row(o.kind==='camp'?29:o.kind==='rock'?28:o.kind==='tree'?23:boss?boss.icon:o.kind==='inn'?7:o.kind==='fish'?12:11,label,detail,'<span class="directions">'+actions+access+'</span>')
+ }).join('')
+ show('Nearby',setup+(list||'<p>Explore to discover shops, parks and water.</p>')+'<em>Turquoise trails follow mapped streets toward the destination. Use public paths and check crossings. A bearing alone shows direction.</em>',btn('Map guide','mapInfo()'),'Within the map area')
+}
+function focusSite(i,track){
+ const o=siteList[i]
+ if(!o||!lastFix)return nearbyPanel()
+ const boss=o.kind==='inn'&&bossFor(o.id)
+ hide()
+ window.realm.mark(o,boss?boss.name:siteName(o),track)
+}
+function openTrail(){
+ const o=window.realm.targetHere()
+ if(!o)return window.realm.stopTrack()
+ if(inReach(o))return visitSite(o)
+ window.realm.mark(o,siteName(o),false)
 }
 function visitSite(o,msg=''){
+ if(o.kind==='camp')return campPanel()
  active=o
  if(o.kind==='tree'||o.kind==='rock'||(o.kind==='forest'&&inReach(o)))return zoomNode(o)
  const boss=o.kind==='inn'&&bossFor(o.id)
@@ -308,7 +333,7 @@ function visitSite(o,msg=''){
  const label=esc(o.label||siteName(o))
  if(boss){
   const mins=Math.max(1,Math.ceil(((boss.slot+1)*period-Date.now())/60000))
-  return show(boss.name+' · Lv '+boss.level,art(boss.icon,'large')+'<p>'+label+'<br>'+detail+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||!!s.foe)+(s.foe?btn('Current encounter','battle()',''):''),'Tavern siege')
+  return show(boss.name+' · Lv '+boss.level,art(boss.icon,'large')+'<p>'+label+'<br>'+detail+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
  }
  if(o.kind==='inn'){
   if(near){arrival=o.id;return innView(o)}
@@ -327,10 +352,96 @@ function gather(){
 }
 function challenge(){
  const boss=bossFor(active.id)
- if(!boss||!inReach(active)||s.foe)return visitSite(active)
+ if(!boss||!inReach(active)||engaged())return visitSite(active)
  spawn(boss);battle()
 }
+const campKey='realmwalker.fire.1'
+let camp=null
+try{camp=JSON.parse(sessionStorage.getItem(campKey))}catch{}
+function rememberCamp(){
+ try{
+  if(camp)sessionStorage.setItem(campKey,JSON.stringify(camp))
+  else sessionStorage.removeItem(campKey)
+ }catch{}
+}
+function currentCamp(){
+ if(camp&&!(camp.expires>Date.now())){camp=null;rememberCamp();window.realm?.repaint()}
+ return camp
+}
+const campingHere=()=>!!currentCamp()&&live()&&!!lastFix&&accuracyM<=45&&window.realm.range(camp)<=65
+const engaged=()=>!!(s.foe&&(s.foe.engaged||s.foe.boss||s.foe.turn))
+function lightFire(){
+ if(currentCamp()||s.bigLogs<10||!validFix())return campPanel()
+ const spot=window.realm.campSpot()
+ if(!spot)return campPanel()
+ s.bigLogs-=10
+ const xp=gain('camping',40)
+ camp={...spot,kind:'camp',id:'camp',expires:Date.now()+900000,lure:false}
+ rememberCamp();draw();window.realm.repaint();campPanel('Campfire lit · +'+xp+' Camping XP')
+}
+function toggleLure(){
+ if(!campingHere())return campPanel()
+ camp.lure=!camp.lure
+ rememberCamp();window.realm.repaint();campPanel()
+}
+function campPanel(msg=''){
+ const fire=currentCamp()
+ show(fire?'Your campfire':'Camping',notice(msg)+
+  '<div class="campScene">'+art(29,'large')+'</div><strong id="campTime"></strong><p id="campInfo"></p>'+
+  (fire?'<p>Within 65 m, recover HP and mana between fights. Lure mode attracts monsters every 10–20 seconds.</p><button id="lure" onclick="toggleLure()"></button><button class="primary" id="campFight" onclick="battle()"></button>':
+   '<p>Chop trees for Big Logs. Spend 10 to light a 15-minute fire at your location. Rest or lure monsters. Only taverns give gifts.</p><button class="primary" id="ignite" onclick="lightFire()">Light campfire · 10 Big Logs</button>'),
+  btn('Return to map','hide()',''),'Camping · Lv '+lvl(s.camping)+' · '+s.camping+' XP')
+ updateCampPanel()
+}
+function updateCampPanel(){
+ if(!$('sheet').open||!$('campTime'))return
+ const fire=currentCamp()
+ if(!!fire!==!!$('lure'))return campPanel(fire?'':'The fire has gone out.')
+ if(!fire){
+  $('campTime').textContent=s.bigLogs+' / 10 Big Logs'
+  $('campInfo').textContent=validFix()?'The fire stays at this spot in this tab.':'Waiting for precise GPS.'
+  $('ignite').disabled=s.bigLogs<10||!validFix()
+  return
+ }
+ const near=campingHere()
+ $('campTime').textContent=clockText(fire.expires-Date.now())+' left · Lure '+(fire.lure?(near?'on':'paused'):'off')
+ $('campInfo').textContent=near?(engaged()?'Recovery paused during combat':s.hp+' / '+maxHP()+' HP · '+s.mana+' / 100 MP'):'Return within 65 m with GPS active.'
+ $('lure').disabled=!near
+ $('lure').textContent=fire.lure?'Turn lure off':'Turn lure on'
+ $('campFight').disabled=!s.foe
+ $('campFight').textContent=s.foe?'Fight '+s.foe.name+' · Lv '+s.foe.level:'Watching the trail…'
+}
+let nextEnemy=0,wasLuring=false,serial=0
+function roam(){
+ const rank=level(),icon=4+Math.floor(Math.random()*3)
+ const enemy=Math.max(1,Math.min(rank<=10?10:100,rank+Math.floor(Math.random()*3)-1))
+ spawn({icon,name:names[icon-4],level:enemy,serial:++serial})
+ if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+  $('encounter').animate?.([{opacity:.25,boxShadow:'0 0 32px #ffb43e'},{opacity:1}],550)
+}
+function delayEnemy(lure){
+ wasLuring=lure
+ nextEnemy=Date.now()+Math.floor(lure?10000+Math.random()*9001:35000+Math.random()*20001)
+}
+function checkEncounters(){
+ currentCamp()
+ if(!live()||!lastFix||document.hidden){nextEnemy=0;return}
+ if(engaged())return
+ const lure=!!(campingHere()&&camp.lure)
+ if(!nextEnemy){
+  delayEnemy(lure)
+  if(!s.foe)nextEnemy=Math.min(nextEnemy,Date.now()+8000)
+ }else if(lure!==wasLuring){
+  const old=nextEnemy
+  delayEnemy(lure)
+  if(lure)nextEnemy=Math.min(old,nextEnemy)
+ }
+ if(Date.now()>=nextEnemy)roam()
+}
+setInterval(()=>{checkEncounters();updateCampPanel()},1000)
+
 function spawn(f){
+ delayEnemy(!!(campingHere()&&camp.lure))
  const hp=f.boss?120+f.level*8:24+f.level*5
  s.foe={...f,hp,max:hp,guard:false,turn:0};draw()
 }
@@ -350,9 +461,7 @@ function walk(m){
   if(s.foe)continue
   if(Math.random()<.4||++s.rolls>=5){
    s.rolls=0
-   const rank=level(),icon=4+Math.floor(Math.random()*3)
-   const enemy=Math.max(1,Math.min(rank<=10?10:100,rank+Math.floor(Math.random()*3)-1))
-   spawn({icon,name:names[icon-4],level:enemy})
+   roam()
   }
  }
  draw()
@@ -361,11 +470,12 @@ const attackPower=(k,f)=>12+level()*2+lvl(s[k])+(f.boss?lvl(s.bossing):0)
 function battle(note=''){
  const f=s.foe
  if(!f)return hide()
- if(f.boss&&f.slot!==cycle()){s.foe=null;draw();return show('The siege has ended','<p>The tavern is quiet again.</p>')}
+ if(f.boss&&f.slot!==cycle()){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();return show('The siege has ended','<p>The tavern is quiet again.</p>')}
+ if(!f.engaged){f.engaged=true;draw()}
  const warning=f.turn%3===2
  show(f.name+' · Lv '+f.level,art(f.icon,'large')+bar(f.hp,f.max)+'<p>'+f.hp+' / '+f.max+' HP</p>'+notice(note)+'<p>You · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP<br>'+(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming. Brace now.':'Choose your move.')+'</p>','<div class="moves">'+btn(art(20)+'Melee','fight(0)','')+btn(art(21)+'Range','fight(4)','')+btn(art(22)+'Magic<br>20 MP','fight(3)','',s.mana<20)+'</div>'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()',''),f.boss?'Tavern siege':'Road encounter')
 }
-function retreat(){s.foe=null;draw();hide();window.realm.repaint()}
+function retreat(){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();hide();window.realm.repaint()}
 function fight(action){
  const f=s.foe
  if(!f)return
@@ -389,21 +499,21 @@ function fight(action){
   if(f.boss){progress('boss');award.push('+'+gain('bossing',100)+' Bossing XP')}
   s.gold+=reward;s.kills++;if(f.icon===5)s.pelts++
   if(f.boss)s.wins[f.id]=cycle()
-  s.foe=null;draw();window.realm.repaint()
+  s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();window.realm.repaint()
   return show('Victory',art(3,'large')+'<p>+'+gold(reward)+'<br>'+award.join('<br>')+(f.icon===5?'<br>+1 wolf pelt':'')+'</p>',btn('Continue','hide()'))
  }
  const damage=Math.max(1,Math.round((f.boss?14+f.level*1.6:6+f.level*.86)-armor()))*(f.turn++%3===2?2:1)
  s.hp-=damage
  if(s.hp<=0){
-  s.hp=Math.ceil(maxHP()/2);s.foe=null;draw()
+  s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
   return show('You withdrew','<p>You recover at half health. Your items are safe.</p>',btn('Continue','hide()'))
  }
  draw();battle('Dealt '+damageOut+' · Took '+damage+' damage')
 }
 
-function stopGPS(){
+function stopGPS(resume=false){
  if(live())navigator.geolocation.clearWatch(watch)
- session++;lastFix=0;watch=null;anchor=null;window.realm?.clear();draw()
+ session++;nextEnemy=0;lastFix=0;watch=null;anchor=null;window.realm?.clear(undefined,resume);draw()
 }
 function gpsFix({coords:c,timestamp:t}){
  if(!live()||document.hidden)return
@@ -414,6 +524,7 @@ function gpsFix({coords:c,timestamp:t}){
   anchor=null;lastFix=0;window.realm?.clear('Waiting for precise GPS');return draw()
  }
  lastFix=t
+ checkEncounters()
  if(c.speed>.35&&c.speed<4&&c.accuracy<=25)window.realm?.stride()
  window.realm?.locate(c.latitude,c.longitude,c.accuracy,c.speed>0.7?c.heading:null)
  if(c.accuracy>25){anchor=null;return draw()}
@@ -435,6 +546,7 @@ function startGPS(resume=false){
  const current=++session
  watch=navigator.geolocation.watchPosition(fix=>{if(current===session)gpsFix(fix)},err=>{
   if(!live()||current!==session)return
+  if(err.code===3&&lastFix){anchor=null;statusText="Waiting for a fresh GPS fix";return}
   if(err.code!==1){
    statusText='Searching';anchor=null;lastFix=0;window.realm?.clear('Looking for GPS…');draw();return
   }
@@ -444,7 +556,7 @@ function startGPS(resume=false){
 }
 document.addEventListener('visibilitychange',()=>{
  anchor=null
- if(!document.hidden&&live()){stopGPS();startGPS(true)}
+ if(!document.hidden&&live()){stopGPS(true);startGPS(true)}
 })
 function mapInfo(){
  show('Explore the realm','<p>'+esc(window.realm.details())+'</p>'+row(7,'Taverns','Clusters of shops share a stop. Rest within 65 m. Every two hours some taverns host a boss.')+row(11,'Enchanted forests','Gather wood near mapped parks. Individual trees are decorative.')+row(12,'Fishing','Cast from a public path within 65 m of mapped water.')+'<p>Swipe to turn. Hold then drag to pan, or pinch to zoom. Tap the compass for north and Return to me to face your route. Walking can reveal marked oaks and ore. Tap them to gather.</p><em>Local GIS data by Jackson County, Ashland, Medford and RVCOG. Map coverage varies. Stop walking before interacting.</em>',btn('Location',"panel('gps')")+btn('Refresh map','realm.retry();hide()',''))
@@ -457,7 +569,8 @@ let knocks=0,photoURL='',recoverAt=null
 const cooldown=id=>Math.max(0,(s.claims[id]||0)-Date.now())
 const clockText=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 function hearth(){
- if(!recoverAt||!inReach(recoverAt)||bossFor(recoverAt.id)||s.foe||document.hidden)return false
+ if(document.hidden||engaged())return false
+ if(!campingHere()&&(!recoverAt||!inReach(recoverAt)||bossFor(recoverAt.id)))return false
  const hp=s.hp,mp=s.mana
  s.hp=Math.min(maxHP(),s.hp+Math.ceil(maxHP()/10))
  s.mana=Math.min(100,s.mana+10)
