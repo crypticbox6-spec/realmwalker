@@ -115,7 +115,7 @@ draw()
 
 
 function mapInfo(){
- show('The realm around you','<p>Cabins mark small buildings. Larger footprints become taverns and tall or sprawling buildings become castles. Dirt trails follow mapped streets.</p><p>Tap a building to identify it. Walk anywhere safe to unlock encounters. The patrol destination is fictional.</p>',live()?btn('Refresh map','realm.retry();hide()'):btn('Use GPS',"panel(&quot;gps&quot;)"))
+ show('The realm around you','<p>Cabins mark small buildings. Larger footprints become taverns and tall or sprawling buildings become castles. Dirt trails follow mapped streets.</p><p>Tap 1:1 in GPS mode for a north-up view with a 10 m scale. Tap a roof to identify it. Footprints depend on local map coverage. Walk anywhere safe to unlock encounters. The patrol destination is fictional.</p>',live()?btn('Refresh map','realm.retry();hide()'):btn('Use GPS',"panel(&quot;gps&quot;)"))
 }
 function inspectSite(kind){
  show(['Woodland cabin','Wayside tavern','Stone stronghold'][kind],'<p>'+['A small building','A larger building','A tall or expansive building'][kind]+' on the map. This landmark is scenery. No visit is needed.</p>',btn('Continue','hide()'))

@@ -62,10 +62,14 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 #beast{top:37%;right:37.5%}
 #keep{top:32%;left:50%}
 #saveWarning{z-index:5}
+
+#survey{font-size:15px}
+.survey #player{width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;background:#137796;box-shadow:0 1px 6px #000}
+.survey #player img,.survey #player:before,.survey .pin,.survey #beast{display:none}
 </style>
 <main>
 <header><button id="profile" onclick="panel('skills')"><i></i><span><span id="level"></span><span id="health"><b id="hp"></b></span></span></button><button id="gps" onclick="panel('gps')">Use GPS</button></header>
-<canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Practice · King’s Road</button><div id="zoom"><span>▲ N</span><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
+<canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Practice · King’s Road</button><div id="zoom"><span>▲ N</span><button hidden id="survey" aria-label="Toggle true-scale overhead map" onclick="realm.survey()">1:1</button><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
 <div id="player"><img src="hero.png" alt="Traveler"></div>
 <img id="beast" src="wolf.png" alt="Wolf" onclick="panel('wolf')">
 <button class="pin" id="oak" onclick="panel('oak')"></button>
@@ -76,5 +80,5 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 <nav><button class="icon" onclick="panel('bag')"><i></i>Pack</button><button class="primary" id="step" onclick="step()"></button><button class="icon" id="skills" onclick="panel('skills')"><i></i>Skills</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></div>
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><div id="content"></div></dialog>
-<script src="map.js?v=2"></script><script src="game.js?v=2"></script>
+<script src="map.js?v=3"></script><script src="game.js?v=3"></script>
 </html>
