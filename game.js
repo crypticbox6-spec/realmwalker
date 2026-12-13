@@ -9,6 +9,8 @@ s.role??=''
 s.pastCombat??=0
 s.look??={gender:'Male',skin:'Honey',cut:'Swept',hair:'Chestnut',coat:'Teal'}
 if(s.foe)delete s.foe.hits
+s.look.tint??='#49291b'
+s.look.beard??='Clean-shaven'
 let lastFix=0,session=0,watch=null,anchor=null,statusText='',page='',active=null,accuracyM=Infinity,arrival='',lastHarvest=0
 const live=()=>watch!==null
 const lvl=x=>Math.min(100,1+Math.floor(x/100))
@@ -316,6 +318,7 @@ function consume(k){
 }
 function bindTurntable(canvas){
  if(!canvas)return
+ if(draft&&canvas.dataset)canvas.dataset.focus="face"
  let id=null,x=0
  const angle=()=>Number(canvas.dataset.yaw||0)
  const rotate=value=>{
@@ -351,7 +354,7 @@ const paths={
  Archer:[21,'Every third attack deals double damage.','Quick shot','Volley',20,1.7]
 }
 const classQuest=()=>!s.role&&lvl(s.combat)>=5
-const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],hair:['Chestnut','Black','Copper','Gold','Silver'],cut:['Swept','Ponytail','Crop'],coat:['Teal','Crimson','Sage','Violet','Cobalt']}
+const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],hair:['Chestnut','Black','Copper','Gold','Silver','Custom'],cut:['Bald','Comb Over','Slick Back','Ponytail','Mohawk','Fade','Curly','Long Curls','Long Straight','Long Braid','Braided','Split','Swept','Crop'],coat:['Teal','Crimson','Sage','Violet','Cobalt'],beard:['Clean-shaven','Stubble','Goatee','Trimmed','Full']}
 let draft=null
 function character(){
  draft=null
@@ -362,10 +365,23 @@ function character(){
 }
 function customize(){
  draft={...s.look}
- show('Customize',model()+'<div class="wardrobe">'+Object.entries(styleOptions).map(([k,values],i)=>'<label>'+['Gender','Skin tone','Hair color','Hair style','Tunic'][i]+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+values.map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'</div>',
+ show('Customize',model()+btn('Show full body','toggleFace(this)','focusLook')+'<div class="wardrobe">'+Object.entries(styleOptions).map(([k,values],i)=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+['Gender','Skin tone','Hair color','Hair style','Tunic','Beard'][i]+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+values.map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<label id="tintField"'+(draft.hair==='Custom'?'':' hidden')+'>Custom color<input type="color" oninput="dress(\'tint\',this.value)" value="'+(/^#[a-f0-9]{6}$/i.test(draft.tint)?draft.tint:'#49291b')+'"></label></div>',
  btn('Save look','saveLook()')+btn('Cancel','character()',''),'Preview · without armor')
 }
-function dress(k,v){if(draft&&styleOptions[k]?.includes(v))draft[k]=v}
+function toggleFace(button){
+ const canvas=$('modelPreview')
+ if(!canvas)return
+ const full=canvas.dataset.focus==='face'
+ canvas.dataset.focus=full?'full':'face'
+ button.textContent=full?'Show face':'Show full body'
+}
+function dress(k,v){
+ if(draft&&k==='tint'&&/^#[a-f0-9]{6}$/i.test(v)){draft.tint=v;return}
+ if(!draft||!styleOptions[k]?.includes(v))return
+ draft[k]=v
+ if(k==='hair')$('tintField').hidden=v!=='Custom'
+ if(k==='gender')$('beardField').hidden=v!=='Male'
+}
 function saveLook(){if(!draft)return;s.look={...draft};draft=null;draw();character()}
 function meetRowan(){
  if(!classQuest())return character()
