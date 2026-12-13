@@ -1281,7 +1281,7 @@ document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&live()){stopGPS(true);startGPS(true)}
 })
 function mapInfo(){
- show('Explore the realm','<p>'+esc(window.realm.details())+'</p>'+row(7,'Taverns','Clusters of shops share a stop. Rest within 65 m. Every two hours some taverns host a boss.')+row(11,'Enchanted forests','Gather wood near mapped parks. Individual trees are decorative.')+row(12,'Fishing','Cast from a public path within 65 m of mapped water.')+'<p>Swipe to turn. Hold then drag to pan, or pinch to zoom. Tap the compass for north and Return to me to face your route. Walking can reveal marked oaks and ore. Tap them to gather.</p><em>Local GIS data by Jackson County, Ashland, Medford and RVCOG. Map coverage varies. Stop walking before interacting.</em>',btn('Location',"panel('gps')")+btn('Refresh map','realm.retry();hide()',''))
+ show('Explore the realm','<p>'+esc(window.realm.details())+'</p>'+row(7,'Taverns','Clusters of shops share a stop. Rest within 65 m. Every two hours some taverns host a boss.')+row(11,'Enchanted forests','Tap a marked oak or visit a mapped park to gather wood.')+row(12,'Fishing','Cast from a public path within 65 m of mapped water.')+'<p>Swipe to turn. Hold then drag to pan, or pinch to zoom. Tap the compass for north and Return to me to face your route. Walking can reveal marked oaks and ore. Tap them to gather.</p><em>Local GIS data by Jackson County, Ashland, Medford and RVCOG. Map coverage varies. Stop walking before interacting.</em>',btn('Location',"panel('gps')")+btn('Refresh map','realm.retry();hide()',''))
 }
 function inspectSite(k){
  if(k===4)return show('Timber shed','<p>This marks a small mapped building. Its real use is unknown.</p>',btn('Nearby','nearbyPanel()'))
