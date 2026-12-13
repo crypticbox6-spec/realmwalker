@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Realmwalker · The King's Road</title>
+<title>Realmwalker · The Golden Stag</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#14110b;color:#fff2ce;font:16px Georgia,serif;overflow:hidden}
@@ -19,27 +19,15 @@ i{display:block;border-radius:50%;width:14cqw;aspect-ratio:1;background:url(hud.
 meter,progress{display:block;width:100%;accent-color:#ebbe62;height:10px;margin:5px 0}
 #health{display:block;background:#190d09;width:26cqw;height:9px;border:1px solid #b98453;margin-top:4px}
 #health b{display:block;background:linear-gradient(#fe7856,#9f0d08);height:100%}
-#gps{border-radius:25px;font: bold 12px system-ui}
-#gps.on{background:#184434}
 svg{width:100%;height:100%;position:absolute;pointer-events:none}
 path{fill:none;stroke:#ffe299;stroke-width:5;stroke-dasharray:1 23;stroke-linecap:round;filter:drop-shadow(0 0 4px #ff9100)}
 #player{position:absolute;transform:translate(-50%,-100%);pointer-events:none;transition:all .65s ease}
 #player:before{content:"";width:150%;height:36%;border:2px solid #a6ffff;position:absolute;left:-25%;bottom:-8%;border-radius:50%;box-shadow:0 0 9px cyan,inset 0 0 8px #7ffcff;background:#67faff24}
-#player img,#beast{width:100%;filter:drop-shadow(-5px 7px 4px #20130499)}
-#beast{position:absolute;right:2%;top:41%;width:25%;cursor:pointer}
-.pin{position:absolute;transform:translateX(-50%);font-weight:bold;font-size:clamp(13px,3.6cqw,18px);padding:6px 10px;min-height:36px;white-space:nowrap;border-radius:18px;z-index:2}
-.pin:after{content:"";position:absolute;left:calc(50% - 6px);bottom:-7px;border-top:7px solid #ffd27c;border-inline:6px solid transparent}
 .ready{box-shadow:0 0 14px #ffbc2b,inset 0 0 0 2px #29190b;color:#ffe594}
-#oak{left:18%;top:31%}#wolf{left:82%;top:35%}#keep{left:69%;top:13%}
 footer{bottom:env(safe-area-inset-bottom);flex-direction:column;padding-bottom:2%;gap:1.1vh}
-#task{font-size:clamp(15px,4.3cqw,22px);border:0;background:linear-gradient(90deg,transparent,#160e06ea 15% 85%,transparent);box-shadow:none;width:100%;padding:6px}
 small{font:600 11px system-ui;letter-spacing:2px;text-transform:uppercase;display:block;color:#efc578;margin-bottom:4px}
 nav{display:flex;align-items:center;justify-content:space-evenly;width:100%}
-nav button.icon{background:none;box-shadow:none;border:0;padding:0;font-size:14px}
-nav i{margin:0 auto 3px;background-position:24.5% 97.1%}
-#skills i{background-position:75% 97.1%}
 .primary{background:linear-gradient(#954020,#541c0d);border:2px solid #edc780;font-weight:bold;min-height:49px}
-#step{width:49%;font-size:clamp(15px,4.5cqw,22px)}
 dialog{background:linear-gradient(135deg,#382717,#16100b 70%);border:1px solid #e2bd7b;box-shadow:inset 0 0 0 4px #160f09,0 12px 45px #000;border-radius:9px;width:min(92%,390px);color:inherit;text-align:center;padding:28px 21px;max-height:88dvh}
 dialog::backdrop{background:#0e090567;backdrop-filter:blur(3px)}
 h2{font-weight:normal;font-size:28px;color:#ffdf9a;margin:12px 0}
@@ -57,31 +45,19 @@ dialog img{width:60%}
 #credit{position:absolute;bottom:env(safe-area-inset-bottom);text-align:center;background:#120a03;width:100%;font:10px/18px system-ui}
 #credit a{color:#f5dfb2}
 footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
-#oak,#wolf{top:30%;left:50%}
-#oak:before{position:absolute;content:"";width:19cqw;height:19cqw;left:50%;transform:translateX(-50%);top:110%;background:url(realm.png) 100% 100% / 200% 200%;pointer-events:auto}
-#beast{top:37%;right:37.5%}
-#keep{top:32%;left:50%}
 #saveWarning{z-index:5}
 
-#survey{font-size:15px}
-.survey #player{width:16px;height:16px;transform:translate(-50%,-50%);border-radius:50%;border:2px solid white;background:#137796;box-shadow:0 1px 6px #000}
-.survey #player img,.survey #player:before,.survey .pin,.survey #beast{display:none}
 
 #credit{font-size:clamp(8px,2.18cqw,12px)}
-.waiting #player,.waiting #zoom,.waiting .pin,.waiting #beast{display:none}
 .waiting #world{opacity:0}.waiting main{background:radial-gradient(ellipse,#59401e,#191009)}
 .waiting #place{top:46%;white-space:normal}
-.survey #player{width:28px;height:28px;background:url(hud.png) 2% 1%/650% auto;border:2px solid #94fbff}
 
 #world{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#player,.survey #player{position:absolute;transform:translate(-50%,-80%);height:auto;aspect-ratio:1;background:transparent;box-shadow:none;border:0;transition:none;pointer-events:none}
-#player:before,.survey #player:before{display:block;position:absolute;left:19%;width:62%;height:24%;bottom:9%;box-sizing:border-box;border:1px solid #baffff;box-shadow:0 0 4px #37f9ff;background:#18271c88}
 #figure{display:block;position:relative;width:100%;height:100%;filter:drop-shadow(1px 1px 1px #170a06a8)}
 #figure:not([data-ready]){background:url(hero.png) center / contain no-repeat}
 #modelPreview{width:min(220px,50vw);height:auto;background:radial-gradient(ellipse,#a1744140,transparent 70%);display:block;margin:auto}
 #needle{display:block;font:bold 13px/13px Georgia;color:#ffd785}
 #home{position:absolute;left:50%;transform:translateX(-50%);bottom:26%;white-space:nowrap;border-radius:22px;z-index:2}
-.scouting .pin,.scouting #beast{display:none}
 #zoom{bottom:29%;gap:5px}
 #place{max-width:74%}
 @media(max-height:620px){#zoom{gap:2px;bottom:24%}#zoom button{min-height:34px;width:36px}}
@@ -91,20 +67,101 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 #camera button[aria-pressed=true]{background:linear-gradient(#8f4b24,#55200d);box-shadow:inset 0 0 0 1px #e8b96c;color:#fff2c8}
 #camera button:first-child,#camera button:last-child{font:25px system-ui;width:43px;padding:0;color:#f7d492}
 #camera button:active{background:#936335}
-#bearing{display:block;background:#1d120bee;border-radius:7px;padding:4px 2px;font:600 11px system-ui;white-space:nowrap;min-width:48px}
 #zoom{justify-items:center;bottom:34%;right:5px}
 #home{bottom:calc(env(safe-area-inset-bottom) + 24cqw + 150px)}
 .waiting #camera{display:none}
 @media(max-height:600px){#camera button{min-height:34px}#zoom{bottom:33%}#home{bottom:45%}}
+#compass{width:clamp(58px,16cqw,83px);padding:3px;aspect-ratio:1;border-radius:50%;background:radial-gradient(#604326,#17110d 64%);box-shadow:0 2px 9px #100900,inset 0 0 0 2px #3d2814,inset 0 0 0 3px #b58747}
+#needle{position:relative;display:block;width:100%;height:100%;font:bold 12px Georgia}
+#needle b{position:absolute;transform:translate(-50%,-50%);color:#ffe7b5}
+#needle b:first-child{left:50%;top:13%;color:#ff9466}
+#needle b:nth-child(2){left:86%;top:50%}
+#needle b:nth-child(3){left:50%;top:87%}
+#needle b:nth-child(4){left:14%;top:50%}
+#needle:after{content:"";position:absolute;inset:24%;background:linear-gradient(90deg,#eeb75e 50%,#fff2c2 50%);clip-path:polygon(50% 0,62% 40%,100% 50%,62% 60%,50% 100%,38% 60%,0 50%,38% 40%)}
+#coins{font:bold 12px Georgia;color:#ffd179}
+#place{top:calc(env(safe-area-inset-top) + max(76px,22cqw));font-size:14px}
+#nearby{position:absolute;left:10px;bottom:36%;font:bold 13px Georgia;border-radius:24px;padding:6px 10px}
+.waiting #nearby,.scouting #encounter{display:none}
+#encounter{position:absolute;left:50%;top:31%;transform:translateX(-50%);border-radius:30px;box-shadow:0 0 15px #e96a34,inset 0 0 0 2px #271005;white-space:nowrap;padding:3px 12px 3px 4px;font-weight:bold}
+#encounter .art{display:inline-block;vertical-align:middle;width:44px;margin-right:7px;border-radius:50%;border:1px solid #ffa067}
+#zoom{bottom:36%}
+#home{bottom:28%}
+footer{padding:0;gap:9px;pointer-events:none}
+footer button,footer nav,#camera{pointer-events:auto}
+nav{padding:9px 4px 6px;border-top:2px solid #ad8145;background:linear-gradient(180deg,#28190ef5,#110c09),repeating-linear-gradient(86deg,#92562f 0 1px,#341705 1px 4px);box-shadow:0 -3px 12px #13080199,inset 0 2px #533318;display:grid;grid-template-columns:repeat(4,1fr)}
+nav button{border:0;background:none;box-shadow:none;padding:0 1px;font:bold clamp(12px,3.45cqw,17px) Georgia;color:#f8dba4}
+.art{display:block;flex:none;aspect-ratio:1;width:47px;background:url(icons.png) 0 0/400% 400%;border-radius:5px;box-shadow:0 0 0 1px #614221}
+nav .art{width:min(15cqw,71px);margin:auto auto 6px;border:2px solid #c4934c;border-radius:16%;box-shadow:0 2px 3px #000,0 0 0 2px #4b301a,inset 0 0 5px #1d1009}
+dialog{width:min(95vw,425px);padding:23px 16px 18px;max-height:87dvh;overscroll-behavior:contain;background:radial-gradient(ellipse at top,#53382088,transparent 70%),repeating-linear-gradient(88deg,#251b13 0 5px,#261a11 5px 8px,#24190f 8px 12px);border:2px solid #c39853;box-shadow:inset 0 0 0 3px #130d07,inset 0 0 0 4px #79542c,inset 0 0 32px #100904,0 12px 40px #000a}
+h2{margin:6px 0 16px;letter-spacing:.6px;font-size:27px;text-shadow:0 2px 3px black}
+h2:after{display:block;content:"";height:1px;background:linear-gradient(90deg,transparent,#ca934c,transparent);margin-top:12px}
+#close{z-index:1;border-radius:50%;background:#29180cf0;padding:0;width:40px;min-height:40px}
+button:disabled{filter:saturate(.35);opacity:.56;cursor:default}
+dialog .primary,.buy,.tabs .active{background:linear-gradient(#93421f,#531c10);color:#ffe9bb;border:1px solid #daae70;font-weight:bold}
+.large{width:clamp(88px,27vw,138px);margin:14px auto;border:2px solid #b18748;box-shadow:0 0 0 3px #160c05,0 0 23px #dc913d38;border-radius:50%}
+.interior{width:100%;border:1px solid #af7f45;border-radius:6px;box-shadow:0 4px 20px #0006}
+.notice{padding:9px 8px;background:#28321d;border:1px solid #72844e;color:#e2f6b8;border-radius:4px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#160c06;padding:7px;border:1px solid #9a6c36}
+.slot,.skills>div{background:radial-gradient(#513722,#291d12);border:1px solid #856341;border-radius:4px;box-shadow:inset 0 0 0 2px #1e1109,inset 0 0 10px #130904}
+.slot{position:relative;display:grid;place-items:center;margin:0;min-height:85px;padding:6px 2px 4px;font-size:12px;overflow-wrap:anywhere}
+.slot b{position:absolute;right:4px;top:2px;color:#ffe395;font:bold 15px Georgia;text-shadow:1px 1px 3px black,-1px -1px 2px black;background:#130c06cc;padding:1px 3px;border-radius:3px}
+.slot .art{width:78%;max-width:54px;margin:0 auto 4px}
+.empty{opacity:.65}
+.skills{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px}
+.skills>div{padding:12px 5px}
+.skills .art{margin:0 auto 9px;width:58px}
+.skills strong{display:block;margin-bottom:4px}
+.skills b{font-size:14px;color:#ffc766}
+.meter{height:9px;border:1px solid #af8c58;background:#160d07;margin:10px 5px;border-radius:10px;overflow:hidden}
+.meter b{display:block;height:100%;background:linear-gradient(#e0ad68,#ac6327)}
+.row{display:flex;gap:10px;text-align:left;padding:11px 4px;align-items:center;border-top:1px solid #80592f88}
+.row>div{flex:1;min-width:0;overflow-wrap:anywhere}
+.row strong,.skills strong{color:#ffe6ad}
+em{font:13px/1.4 system-ui;display:block;color:#d8c3a6;margin-top:4px}
+.row button{margin:0;padding:6px 10px;font-size:14px}
+.tabs{display:flex;margin:0 0 15px}
+.tabs button{flex:1;margin:2px;font-size:14px;padding:6px}
+#modelPreview{width:min(155px,38vw)}
+@media(max-height:600px){nav .art{width:40px}#home{bottom:32%}footer{gap:4px}}
+
+
+#player{transform:translate(-50%,-80%);height:auto;aspect-ratio:1;transition:none}
+#player:before{left:19%;width:62%;height:24%;bottom:9%;border:1px solid #baffff;box-shadow:0 0 4px #37f9ff;background:#18271c88}
+.waiting #player,.waiting #zoom,.waiting #home{display:none}
+#compass{display:grid;place-items:stretch;grid-template-rows:1fr;grid-template-columns:1fr}
+#needle{height:auto}
+#encounter:not([hidden]){display:flex;align-items:center}
+.art{pointer-events:none}
+nav button{touch-action:manipulation}
+#sheet button{touch-action:manipulation}
+#mana{display:block;margin-top:2px;height:6px;background:#0b121a;border:1px solid #ad8751}
+#mp{display:block;height:100%;background:linear-gradient(#86dafe,#165eb7)}
+#coins{font-size:11px}
+#profile{padding-block:3px}
+.art.loot{background-image:url(loot.png);background-size:200% 200%}
+#knock{position:relative;overflow:hidden;display:block;width:100%;padding:0;margin:0 auto 11px;aspect-ratio:16/9;border:2px solid #c98e3b;outline-offset:3px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#knock img{pointer-events:none;width:100%;height:100%;object-fit:cover;display:block}
+#knock #percent{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);background:#150c05df;border:1px solid #dbb465;padding:6px 16px;white-space:nowrap;border-radius:30px;font:bold 18px Georgia}
+#knock:disabled{opacity:.8;filter:none}
+.knockBar{margin:5px 0;height:14px}
+.knockBar b{transition:width .09s;background:linear-gradient(#fff0aa,#de8e2e)}
+.local{display:inline-block;cursor:pointer;color:#ffda95;padding:12px;text-decoration:underline;font-size:14px}
+#resting{color:#f6d29c;font-size:15px;margin:8px auto}
+#drops{display:flex;justify-content:center;gap:7px;margin:5px 0}
+#drops>div{width:23%;animation:pop .48s backwards cubic-bezier(.18,.89,.35,1.43)}
+#drops .art{margin:auto;width:min(95%,52px);border:1px solid #d59c45;box-shadow:0 0 12px #ee9f373d}
+#drops strong{display:block;color:#ffde77;margin:4px 0}
+#drops em{font-size:11px;line-height:1.2}
+@keyframes pop{from{opacity:0;transform:translateY(-50px) scale(.2)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){#drops>div{animation:none}}
 </style>
 <main>
-<header><button id="profile" onclick="character()"><i></i><span><span id="level"></span><span id="health"><b id="hp"></b></span></span></button><button id="gps" onclick="panel('gps')">Finding GPS</button></header>
-<canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Finding GPS…</button><div id="zoom"><button aria-label="Reset north" onclick="realm.rotate(0)"><span id="needle">N<br>▲</span></button><span id="bearing">N 0°</span><button hidden id="survey" aria-label="Toggle true-scale overhead map" onclick="realm.survey()">1:1</button><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
+<header><button id="profile" onclick="character()"><i></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button><button id="compass" aria-label="Point north" onclick="realm.rotate(0)"><span id="needle"><b>N</b><b>E</b><b>S</b><b>W</b></span></button></header>
+<canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Finding GPS…</button><div id="zoom"><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
 <div id="player"><canvas id="figure" aria-label="Traveler"></canvas></div><button id="home" hidden onclick="realm.home()">◎ Return to me</button>
-<img id="beast" src="wolf.png" alt="Wolf" onclick="panel('wolf')">
-<button class="pin" id="oak" onclick="panel('oak')"></button>
-<button class="pin" id="wolf" onclick="panel('wolf')"></button>
-<button class="pin" id="keep" onclick="panel('keep')"></button>
+<button id="nearby" onclick="nearbyPanel()">✦ Nearby</button>
+<button id="encounter" hidden onclick="battle()"></button>
 <div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
 <footer>
 <div id="camera" role="group" aria-label="Camera controls">
@@ -114,10 +171,9 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 <button id="scout" aria-pressed="false" onclick="realm.cameraMode('scout')">Scout</button>
 <button aria-label="Turn camera right 45 degrees" onclick="realm.rotate(1)">↷</button>
 </div>
-<button id="task" onclick="panel('keep')"></button>
-<nav><button class="icon" onclick="panel('bag')"><i></i>Pack</button><button class="primary" id="step" onclick="step()"></button><button class="icon" id="skills" onclick="panel('skills')"><i></i>Skills</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
+<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="panel('equipment')"><span class="art" style="background-position:66.66666666666667% 0%"></span>Equipment</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><div id="content"></div></dialog>
-<script src="map.js?v=6"></script><script src="game.js?v=6"></script>
+<script src="map.js?v=7"></script><script src="game.js?v=7"></script>
 </html>
 
