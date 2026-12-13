@@ -11,7 +11,7 @@ s.look??={gender:'Male',skin:'Honey',cut:'Swept',hair:'Chestnut',coat:'Teal'}
 if(s.foe)delete s.foe.hits
 s.look.tint??='#49291b'
 s.look.beard??='Clean-shaven'
-let lastFix=0,session=0,watch=null,anchor=null,statusText='',page='',active=null,accuracyM=Infinity,arrival='',lastHarvest=0
+let lastFix=0,session=0,watch=null,anchor=null,statusText='',page='',active=null,accuracyM=Infinity,arrival=''
 const live=()=>watch!==null
 const lvl=x=>Math.min(100,1+Math.floor(x/100))
 const level=()=>lvl(s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0))
@@ -122,7 +122,7 @@ const items={
 const skills=[
  ['combat',20,'Combat','Win fights to gain Combat XP. A mentor will find you at Combat level 5.'],
  ['wood',23,'Woodcutting','Chop oaks that appear while walking or visit an enchanted forest.'],
- ['fishing',24,'Fishing','Cast near a mapped waterway.'],
+ ['fishing',24,'Fishing','Cast once per trout. When the bobber dips and glows green, tap to reel in. Empty spots refill after five minutes.'],
  ['travel',25,'Exploration','Explore on foot with GPS enabled.'],
  ['bossing',26,'Bossing','Defeat tavern bosses to gain XP and bonus boss damage.'],
  ['craft',27,'Crafting','Turn supplies into equipment or remedies.'],
@@ -193,6 +193,7 @@ function zoomNode(o){
  if(!inReach(o)||!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
  const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
  harvest={o,rock,fish,skill,hits:0,goal}
+ if(fish)harvest.stock=fishingStock(o)
  const name=fish?'Fishing waters':rock?'Iron outcrop':'Ancient oak',action=fish?'Cast line':rock?'Mine':'Chop'
  const scene=window.realm.model?'<canvas id="arena" data-job="'+skill+'" width="540" height="720" onclick="workHit()" aria-label="'+name+'"></canvas>':'<button class="art fieldFallback" onclick="workHit()" aria-label="'+action+'">'+art(fish?12:rock?28:23,'large')+'</button>'
  const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':'0 / '+goal)+'</span></div>'
@@ -202,6 +203,10 @@ function zoomNode(o){
  $('content').innerHTML=scene+top+controls
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
+ if(fish){
+  const stock=harvest.stock
+  fishingPhase(harvest,stock.left?'idle':'empty',stock.left?'Cast, then wait for green':'Restocks in '+clockText(stock.refill-Date.now()))
+ }
 }
 function workHit(){
  const h=harvest
@@ -562,26 +567,65 @@ function visitSite(o,msg=''){
  const fish=o.kind==='fish'
  show(siteName(o),art(fish?12:11,'large')+notice(msg)+'<p>'+detail+'<br>Stay on a public path to gather.</p>',btn(fish?'Cast line':'Chop oak','gather()','primary',!near)+btn('Backpack',"panel('bag')",''),fish?'Fishing':'Woodcutting')
 }
-function gather(){
- if(active?.kind!=='fish')return
- if(!inReach(active))return visitSite(active)
- if(!harvest||harvest.o!==active)zoomNode(active)
+const testPools={}
+function fishingStock(o){
+ const pools=o.test?testPools:(s.pools??={})
+ const id=o.id||'water'
+ let stock=pools[id]
+ if(!stock||(!stock.left&&Date.now()>=stock.refill)){
+  const size=1+Math.floor(Math.random()*3)
+  stock=pools[id]={size,left:size}
+  if(!o.test)draw()
+ }
+ return stock
+}
+function fishingPhase(h,phase,note){
+ h.phase=phase;h.busy=phase==='waiting'||phase==='reeling'||phase==='empty'
+ const a=$('arena'),button=$('workAction'),stock=h.stock
+ if(a?.dataset){
+  a.dataset.phase=phase
+  a.dataset.stock=String(stock.left)
+  a.dataset.at=performance.now()
+ }
+ button.disabled=h.busy
+ button.classList.toggle('bite',phase==='bite')
+ button.textContent={idle:stock.left===stock.size?'Cast line':'Cast again',waiting:'Waiting for a bite…',bite:'Reel in!',reeling:'Reeling in…',empty:'No fish left'}[phase]
+ $('workNote').textContent=note
+ $('workCount').textContent=stock.left+' fish left · '+s.fish+' in backpack'
+ $('workBar').style.width=100*stock.left/stock.size+'%'
+}
+setInterval(()=>{
  const h=harvest
- if(!h?.fish||h.busy||Date.now()-lastHarvest<1100)return
- lastHarvest=Date.now()
- playTool(h)
- $('workCount').textContent='Casting…'
- $('workBar').style.width='100%'
- const count=1+Math.floor(lvl(s.fishing)/10)
- s.fish+=count;progress('angler',count);const xp=gain('fishing',15);draw()
+ if(h?.phase!=='empty'||!$('sheet').open||document.hidden)return
+ if(Date.now()<h.stock.refill){
+  $('workNote').textContent='Restocks in '+clockText(h.stock.refill-Date.now())
+ }else{
+  h.stock=fishingStock(h.o)
+  fishingPhase(h,'idle','Fish have returned')
+ }
+},1000)
+function gather(){
+ const h=harvest
+ if(!h?.fish||h.busy||!h.stock.left||!$('sheet').open)return
+ if(!inReach(h.o))return visitSite(h.o)
+ if(h.phase==='idle'){
+  fishingPhase(h,'waiting','Watch for the green bobber')
+  setTimeout(()=>{
+   if(h!==harvest||!$('sheet').open||h.phase!=='waiting')return
+   if(!inReach(h.o))return visitSite(h.o)
+   fishingPhase(h,'bite','A bite! Tap to pull it in')
+  },2000+Math.floor(Math.random()*3001))
+  return
+ }
+ if(h.phase!=='bite')return
+ h.stock.left--
+ if(!h.stock.left)h.stock.refill=Date.now()+300000
+ s.fish++;progress('angler',1);const xp=gain('fishing',15);draw()
+ fishingPhase(h,'reeling','On the hook!')
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
-  $('workNote').textContent='+'+count+' trout · +'+xp+' XP'
-  $('workCount').textContent=s.fish+' trout in backpack'
-  $('workBar').style.width='0%'
-  $('workAction').textContent='Cast again'
-  $('workAction').disabled=false;h.busy=false
- },1100)
+  fishingPhase(h,h.stock.left?'idle':'empty','+1 trout · +'+xp+' XP'+(h.stock.left?'':' · Restocks in 5 min'))
+ },1150)
 }
 function challenge(){
  const boss=bossFor(active.id)

@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="28"><meta charset="utf-8">
+<html lang="en" data-release="29"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -418,6 +418,9 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 @media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){
  .duel #arena[data-job]{padding-top:min(80px,19dvh)}
 }
+
+#sheet #workAction.bite{background:linear-gradient(#318954,#0f512d);border:2px solid #adff96;box-shadow:0 0 16px #52ff8799,inset 0 0 10px #79ed8555;color:#f2ffde}
+#sheet #workAction:disabled{opacity:.85}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -439,6 +442,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=28"></script><script src="game.js?v=28"></script>
+<script src="map.js?v=29"></script><script src="game.js?v=29"></script>
 </html>
 
