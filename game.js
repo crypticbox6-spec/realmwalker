@@ -122,7 +122,7 @@ const items={
 const skills=[
  ['combat',20,'Combat','Win fights to gain Combat XP. A mentor will find you at Combat level 5.'],
  ['wood',23,'Woodcutting','Chop oaks that appear while walking or visit an enchanted forest.'],
- ['fishing',24,'Fishing','Cast once per trout. When the bobber dips and glows green, tap to reel in. Empty spots refill after five minutes.'],
+ ['fishing',24,'Fishing','Cast once per trout. When the bobber dips and glows green, tap to reel in. After the last catch, a new spot appears elsewhere on the same water after five minutes.'],
  ['travel',25,'Exploration','Explore on foot with GPS enabled.'],
  ['bossing',26,'Bossing','Defeat tavern bosses to gain XP and bonus boss damage.'],
  ['craft',27,'Crafting','Turn supplies into equipment or remedies.'],
@@ -193,6 +193,7 @@ function zoomNode(o){
  if(!inReach(o)||!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
  const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
  harvest={o,rock,fish,skill,hits:0,goal}
+ if(fish&&retiredPool(o))return show('The fish have moved','<p>Check Nearby for another fishing spot.</p>',btn('Nearby','nearbyPanel()'))
  if(fish)harvest.stock=fishingStock(o)
  const name=fish?'Fishing waters':rock?'Iron outcrop':'Ancient oak',action=fish?'Cast line':rock?'Mine':'Chop'
  const scene=window.realm.model?'<canvas id="arena" data-job="'+skill+'" width="540" height="720" onclick="workHit()" aria-label="'+name+'"></canvas>':'<button class="art fieldFallback" onclick="workHit()" aria-label="'+action+'">'+art(fish?12:rock?28:23,'large')+'</button>'
@@ -568,13 +569,29 @@ function visitSite(o,msg=''){
  show(siteName(o),art(fish?12:11,'large')+notice(msg)+'<p>'+detail+'<br>Stay on a public path to gather.</p>',btn(fish?'Cast line':'Chop oak','gather()','primary',!near)+btn('Backpack',"panel('bag')",''),fish?'Fishing':'Woodcutting')
 }
 const testPools={}
+window.poolRecord=o=>(o.test?testPools:s.pools)?.[o.id||'water']
+function retiredPool(o){
+ const stock=window.poolRecord(o)
+ if(!stock)return false
+ return !stock.left&&Date.now()<stock.refill||stock.point&&(stock.point.gx!==o.gx||stock.point.gy!==o.gy)
+}
+// Wake the map when a school returns even if the player stands still.
+const poolTimers=new Map()
+function wakePool(id,at){
+ clearTimeout(poolTimers.get(id))
+ poolTimers.set(id,setTimeout(()=>{
+  poolTimers.delete(id)
+  window.realm.repaint()
+ },Math.max(0,at-Date.now())))
+}
+for(const [id,pool] of Object.entries(s.pools||{}))if(pool.refill>Date.now())wakePool(id,pool.refill)
 function fishingStock(o){
  const pools=o.test?testPools:(s.pools??={})
  const id=o.id||'water'
  let stock=pools[id]
  if(!stock||(!stock.left&&Date.now()>=stock.refill)){
   const size=1+Math.floor(Math.random()*3)
-  stock=pools[id]={size,left:size}
+  stock=pools[id]={size,left:size,point:stock?.point}
   if(!o.test)draw()
  }
  return stock
@@ -594,16 +611,6 @@ function fishingPhase(h,phase,note){
  $('workCount').textContent=stock.left+' fish left · '+s.fish+' in backpack'
  $('workBar').style.width=100*stock.left/stock.size+'%'
 }
-setInterval(()=>{
- const h=harvest
- if(h?.phase!=='empty'||!$('sheet').open||document.hidden)return
- if(Date.now()<h.stock.refill){
-  $('workNote').textContent='Restocks in '+clockText(h.stock.refill-Date.now())
- }else{
-  h.stock=fishingStock(h.o)
-  fishingPhase(h,'idle','Fish have returned')
- }
-},1000)
 function gather(){
  const h=harvest
  if(!h?.fish||h.busy||!h.stock.left||!$('sheet').open)return
@@ -619,12 +626,17 @@ function gather(){
  }
  if(h.phase!=='bite')return
  h.stock.left--
- if(!h.stock.left)h.stock.refill=Date.now()+300000
+ if(!h.stock.left){
+  h.stock.refill=Date.now()+300000
+  h.stock.point=window.realm.drainFishingSpot?.(h.o)
+  wakePool(h.o.id,h.stock.refill)
+ }
  s.fish++;progress('angler',1);const xp=gain('fishing',15);draw()
  fishingPhase(h,'reeling','On the hook!')
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
-  fishingPhase(h,h.stock.left?'idle':'empty','+1 trout · +'+xp+' XP'+(h.stock.left?'':' · Restocks in 5 min'))
+  fishingPhase(h,h.stock.left?'idle':'empty','+1 trout · +'+xp+' XP'+(h.stock.left?'':' · Spot cleared'))
+  if(!h.stock.left)setTimeout(()=>{if(h===harvest&&$('sheet').open)hide()},1550)
  },1150)
 }
 function challenge(){
