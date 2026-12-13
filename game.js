@@ -1,19 +1,24 @@
 const $=id=>document.getElementById(id),key='realmwalker.road.1'
-const s={camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+const s={bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{}
-s.melee??=s.combat||0
-delete s.combat
-if(s.guild==='combat')s.guild='melee'
+for(const k of ['melee','magic','range']){
+ s.combat+=s[k]||0;delete s[k]
+ if(s.guild===k)s.guild='combat'
+}
+s.role??=''
+s.pastCombat??=0
+s.look??={gender:'Male',skin:'Honey',cut:'Swept',hair:'Chestnut',coat:'Teal'}
+if(s.foe)delete s.foe.hits
 let lastFix=0,session=0,watch=null,anchor=null,statusText='',page='',active=null,accuracyM=Infinity,arrival='',lastHarvest=0
 const live=()=>watch!==null
 const lvl=x=>Math.min(100,1+Math.floor(x/100))
-const level=()=>lvl(skills.reduce((sum,[k])=>sum+s[k],0))
+const level=()=>lvl(s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0))
 const maxHP=()=>100+(level()-1)*5
-window.wardenGear=()=>({head:s.head,body:s.body})
+window.wardenGear=()=>draft?{...draft,role:s.role}:{...s.look,role:s.role,head:s.head,body:s.body}
 const armor=()=>s.head*2+s.body*4
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const art=(i,cls='')=>i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
+const art=(i,cls='')=>i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
@@ -84,15 +89,18 @@ function draw(){
  $('level').textContent='Lv '+level()+' · '+s.hp+' HP'
  $('coins').textContent=gold(s.gold)+' · '+s.mana+' MP';$('mp').style.width=s.mana+'%'
  if(s.foe?.boss&&s.foe.slot!==cycle())s.foe=null
- $('questBadge').hidden=!quests.some(ready)
+ $('mentor').hidden=!classQuest()
+ $('questBadge').hidden=!classQuest()&&!quests.some(ready)
  const f=s.foe
  window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial)
  $('encounter').hidden=!f
- $('encounter').innerHTML=f?art(f.icon)+'<span>'+f.name+' · Lv '+f.level+'</span>':''
+ $('encounter').innerHTML=f?'<span>'+f.name+' · Lv '+f.level+'</span>':''
 }
-function hide(){$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
+function hide(){draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
 function show(title,body,actions='',tag='Realmwalker'){
+ if(title!=='Customize')draft=null
  const sheet=$('sheet')
+ sheet.classList.remove('duel','recap')
  $('content').innerHTML='<small>'+tag+'</small><h2>'+title+'</h2>'+body+actions
  if(!sheet.open)sheet.showModal()
  sheet.scrollTop=0
@@ -100,13 +108,11 @@ function show(title,body,actions='',tag='Realmwalker'){
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
- potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],pelts:[5,'Wolf pelts',12],
+ potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
  bigLogs:[13,'Big Logs',0],helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
 }
 const skills=[
- ['melee',20,'Melee','Land melee attacks. Higher levels increase damage.'],
- ['range',21,'Range','Land ranged attacks. Each hit restores 5 mana.'],
- ['magic',22,'Magic','Cast spells in battle. Each cast costs 20 mana.'],
+ ['combat',20,'Combat','Win fights to gain Combat XP. A mentor will find you at Combat level 5.'],
  ['wood',23,'Woodcutting','Chop oaks that appear while walking or visit an enchanted forest.'],
  ['fishing',24,'Fishing','Cast near a mapped waterway.'],
  ['travel',25,'Exploration','Explore on foot with GPS enabled.'],
@@ -122,20 +128,21 @@ const quests=[
  ['made','The apprentice','Craft 2 items',7,2,35],
  ['angler','River supper','Catch 3 fish',4,3,25],
  ['knocks','A warm welcome','Collect tavern loot twice',5,2,20],
- ['duel','Stand your ground','Land 5 melee hits',0,5,20],
- ['archer','True aim','Land 5 ranged hits',1,5,20],
- ['spell','First light','Cast 4 spells',2,4,25],
+ ['duel','Stand your ground','Land 5 attacks',0,5,20],
+ ['archer','Keep watch','Win 5 encounters',0,5,20],
+ ['spell','Hold the line','Brace 4 times',0,4,25],
  ['boss','Break the siege','Defeat a tavern boss',6,1,150]
 ]
 function progress(k,n=1){s.tally[k]=(s.tally[k]||0)+n}
 const ready=q=>!s.rewarded[q[0]]&&(s.tally[q[0]]||0)>=q[4]
 function journal(msg=''){
- const completed=quests.filter(q=>s.rewarded[q[0]]).length
+ const mentor=s.role||classQuest()?row(20,'Choose your class',s.role?'Training complete · '+s.role:'Speak to Rowan, the waving trailkeeper.',s.role?'<span class="done">✓ Done</span>':btn('Talk','meetRowan()','buy')):''
+ const completed=Number(!!s.role)+quests.filter(q=>s.rewarded[q[0]]).length
  const sorted=quests.slice().sort((a,b)=>Number(ready(b))-Number(ready(a))||Number(!!s.rewarded[a[0]])-Number(!!s.rewarded[b[0]]))
- show('Quest journal',notice(msg)+sorted.map(q=>{
+ show('Quest journal',notice(msg)+mentor+sorted.map(q=>{
   const [id,title,goal,i,total,coins]=q,done=s.rewarded[id],count=Math.min(total,Math.floor(s.tally[id]||0))
   return row(20+i,title,goal+' · '+count+'/'+total+bar(count,total),done?'<span class="done">✓ Done</span>':ready(q)?btn('Claim '+gold(coins),"claimQuest('"+id+"')",'buy'):'<span class="reward">'+gold(coins)+'</span>')
- }).join(''),' ',completed+' / '+quests.length+' complete')
+ }).join(''),' ',completed+' / '+(quests.length+Number(!!mentor))+' complete')
 }
 function claimQuest(id){
  const q=quests.find(q=>q[0]===id)
@@ -164,8 +171,8 @@ function makeItem(i){
  workshop(items[k][1]+' · +'+xp+' Crafting XP')
 }
 function skillInfo(index){
- if(index===9)return campPanel()
- if(index===7)return workshop()
+ if(skills[index][0]==='camping')return campPanel()
+ if(skills[index][0]==='craft')return workshop()
  const [k,i,n,help]=skills[index]
  show(n,art(i,'large')+bar(lvl(s[k])===100?100:s[k]%100,100)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
 }
@@ -220,11 +227,11 @@ function panel(id,msg=''){
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
-  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(12-slots.length)+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 12 stacks')
+  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,16-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 16 stacks')
  }
  if(id==='skills')return skillPanel()
  if(id==='equipment'){
-  show('Equipment',notice(msg)+model()+gear('head','helm')+gear('body','armor'),btn('Armor shop',"panel('shop')"),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
+  show('Equipment',notice(msg)+model()+gear('head','helm')+gear('body','armor'),btn('Armor shop',"panel('shop')")+btn('Character','character()',''),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
  }
  if(['shop','market','guild'].includes(id)){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
@@ -245,7 +252,7 @@ function panel(id,msg=''){
  }
 }
 const prices={helm:45,armor:100,potions:12}
-const guilds={camping:'Ember Keepers',melee:'Iron Vigil',range:'Kestrel Watch',magic:'Ember Circle',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
+const guilds={camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
 function gain(k,x){const xp=Math.round(x*(s.guild===k?1.25:1));s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
@@ -272,7 +279,56 @@ function consume(k){
  panel('bag')
 }
 function model(){return window.realm?.model?'<canvas id="modelPreview" width="420" height="420"></canvas>':'<img src="hero.png" alt="Road warden">'}
-function character(){show('Road warden',model()+'<p>Level '+level()+' · '+s.hp+' HP · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>',btn('Guild hall',"panel('guild')")+btn('Equipment',"panel('equipment')",''))}
+const paths={
+ Warrior:[20,'Deflect 3 damage from each hit.','Strike','Shield slam',15,1.9],
+ Mage:[22,'Restore 15 mana with each spark.','Spark','Starfall',25,2.6],
+ Archer:[21,'Every third attack deals double damage.','Quick shot','Volley',20,1.7]
+}
+const classQuest=()=>!s.role&&lvl(s.combat)>=5
+const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],hair:['Chestnut','Black','Copper','Gold','Silver'],cut:['Swept','Ponytail','Crop'],coat:['Teal','Crimson','Sage','Violet','Cobalt']}
+let draft=null
+function character(){
+ draft=null
+ const role=s.role||'Adventurer'
+ const choice=s.role?btn('Change class','classes()',''):classQuest()?btn('Choose your class','meetRowan()'):'<p>Reach Combat 5 to choose your class.</p>'
+ show('Character',model()+'<strong>'+role+' · Combat '+lvl(s.combat)+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
+ '<div class="tabs">'+btn('Equipment',"panel('equipment')",'')+btn('Customize','customize()','')+btn('Guild hall',"panel('guild')",'')+'</div>','Road warden')
+}
+function customize(){
+ draft={...s.look}
+ show('Customize',model()+'<div class="wardrobe">'+Object.entries(styleOptions).map(([k,values],i)=>'<label>'+['Gender','Skin tone','Hair color','Hair style','Tunic'][i]+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+values.map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'</div>',
+ btn('Save look','saveLook()')+btn('Cancel','character()',''),'Preview · without armor')
+}
+function dress(k,v){if(draft&&styleOptions[k]?.includes(v))draft[k]=v}
+function saveLook(){if(!draft)return;s.look={...draft};draft=null;draw();character()}
+function meetRowan(){
+ if(!classQuest())return character()
+ show('Choose your class','<div class="mentorScene"><canvas id="mentorFace" width="420" height="420"></canvas></div><div class="speech"><strong>Rowan · Trailkeeper</strong><p>“You’ve grown strong, traveler. You’re ready to choose your class. Will you walk the path of the Warrior, the Mage, or the Archer?”</p><p>“Your first choice keeps your training. You can change classes anytime from Character, but each switch resets Combat to level 1.”</p></div>',btn('See the classes','classes()')+btn('Later','hide()',''),'Combat 5 · Quest')
+}
+function classes(){
+ if(!s.role&&!classQuest())return character()
+ show(s.role?'Change class':'Choose your class','<p>'+(s.role?'Switching resets Combat to level 1.':'Your first choice keeps all Combat XP.')+'</p>'+Object.entries(paths).map(([role,[icon,desc,hit,special,cost]])=>row(icon,role,hit+' · '+special+' ('+cost+' MP)<br>'+desc,btn(s.role===role?'Current':'Select',"confirmRole('"+role+"')",'buy',s.role===role))).join(''),btn('Back',s.role?'character()':'meetRowan()',''),'Class training')
+}
+function confirmRole(role){
+ if(!paths[role]||s.role===role||(!s.role&&!classQuest()))return
+ const detail=s.role?'You will lose all '+s.combat+' Combat XP. Combat drops from level '+lvl(s.combat)+' to level 1. Your character level, other skills and items stay the same.':'Your first choice keeps Combat at level '+lvl(s.combat)+'. Any later class change resets Combat to level 1.'
+ show('Become a '+role+'?',art(paths[role][0],'large')+'<p>'+detail+'</p>',btn(s.role?'Reset Combat and switch':'Choose '+role,"chooseRole('"+role+"')")+btn('Cancel','classes()',''),'Class training')
+}
+function chooseRole(role){
+ if(!Object.prototype.hasOwnProperty.call(paths,role)||s.role===role||(!s.role&&!classQuest()))return
+ const first=!s.role
+ if(!first){s.pastCombat+=s.combat;s.combat=0}
+ s.role=role
+ if(s.foe){s.foe.guard=false;s.foe.shots=0}
+ draw()
+ show(role,art(paths[role][0],'large')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
+}
+function moves(f){
+ if(!s.role)return btn('Attack','fight(0)')
+ const [icon,,basic,special,mp]=paths[s.role]
+ return '<div class="moves classMoves">'+btn(art(icon)+basic+(s.role==='Archer'?' · '+(f.shots%3||0)+'/3':''),'fight(0)','')+btn(art(icon)+special+' · '+mp+' MP','fight(3)','',s.mana<mp)+'</div>'
+}
+
 const period=7200000
 const cycle=()=>Math.floor(Date.now()/period)
 function hash(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);h=Math.imul(h^(h>>>16),2246822507);return (h^(h>>>13))>>>0}
@@ -333,7 +389,7 @@ function visitSite(o,msg=''){
  const label=esc(o.label||siteName(o))
  if(boss){
   const mins=Math.max(1,Math.ceil(((boss.slot+1)*period-Date.now())/60000))
-  return show(boss.name+' · Lv '+boss.level,art(boss.icon,'large')+'<p>'+label+'<br>'+detail+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
+  return show(boss.name+' · Lv '+boss.level,(window.realm.model?'<canvas class="bossView" width="420" height="420" data-kind="'+boss.icon+'"></canvas>':art(boss.icon,'large'))+'<p>'+label+'<br>'+detail+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
  }
  if(o.kind==='inn'){
   if(near){arrival=o.id;return innView(o)}
@@ -466,43 +522,93 @@ function walk(m){
  }
  draw()
 }
-const attackPower=(k,f)=>12+level()*2+lvl(s[k])+(f.boss?lvl(s.bossing):0)
+const attackPower=f=>12+level()*2+lvl(s.combat)+(f.boss?lvl(s.bossing):0)
+let duelId=0
+function playMove(action){
+ const f=s.foe,view=$('arena')
+ if(!f||!view||view.dataset.motion)return
+ if(!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||action===2)return fight(action)
+ const critical=s.role==='Archer'&&(f.shots||0)%3===2
+ const power=Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(critical?2:1))
+ const reply=action!==1&&f.hp>power
+ view.dataset.motion=action===1?'brace':s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ view.dataset.at=performance.now()
+ if(reply)view.dataset.reply='1'
+ for(const b of $('content').querySelectorAll('button'))b.disabled=true
+ setTimeout(()=>{
+  if(s.foe===f&&$('sheet').open&&$('arena')===view)fight(action)
+ },reply?640:360)
+}
+function duelView(f,note,warning){
+ const again=!!note&&$('sheet').open&&$('arena')
+ if(!again)duelId++
+ const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
+ const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'Choose your move')
+ const actions=moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()','')+'</div>'
+ const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+bar(f.hp,f.max)+f.hp+' / '+f.max+' HP</div>'
+ const status='<div class="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
+ const lower='<div class="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
+ const sheet=$('sheet')
+ sheet.classList.remove('recap');sheet.classList.add('duel')
+ $('content').innerHTML=scene+top+lower
+ if(!sheet.open)sheet.showModal()
+ sheet.scrollTop=0
+}
+
 function battle(note=''){
  const f=s.foe
  if(!f)return hide()
  if(f.boss&&f.slot!==cycle()){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();return show('The siege has ended','<p>The tavern is quiet again.</p>')}
  if(!f.engaged){f.engaged=true;draw()}
  const warning=f.turn%3===2
- show(f.name+' · Lv '+f.level,art(f.icon,'large')+bar(f.hp,f.max)+'<p>'+f.hp+' / '+f.max+' HP</p>'+notice(note)+'<p>You · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP<br>'+(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming. Brace now.':'Choose your move.')+'</p>','<div class="moves">'+btn(art(20)+'Melee','fight(0)','')+btn(art(21)+'Range','fight(4)','')+btn(art(22)+'Magic<br>20 MP','fight(3)','',s.mana<20)+'</div>'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()',''),f.boss?'Tavern siege':'Road encounter')
+ duelView(f,note,warning)
 }
 function retreat(){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();hide();window.realm.repaint()}
+function victory(f){
+ const before=classQuest(),base=f.boss?160:35
+ const combat=gain('combat',base),bossing=f.boss?gain('bossing',100):0
+ const bonus=combat-base+bossing-(f.boss?100:0)
+ const reward=f.boss?100+f.level*3:8+f.level*2
+ const loot=[['gold',reward]]
+ if(f.icon===5)loot.push(['bones',1],['pelts',1],['meat',1])
+ if(f.icon===4)loot.push(['bones',1])
+ if(f.icon===6)loot.push(['bandages',1])
+ if(f.boss){
+  progress('boss');s.wins[f.id]=cycle()
+  loot.push(['gems',2],['ores',3])
+ }
+ for(const [k,n] of loot)s[k]+=n
+ s.kills++;s.foe=null
+ delayEnemy(!!(campingHere()&&camp.lure));draw();window.realm.repaint()
+ const line=(label,n)=>'<div class="xpRow"><span>'+label+'</span><b>+'+n+' XP</b></div>'
+ const summary='<details open><summary>Total '+(combat+bossing)+' XP</summary>'+line('Combat',base)+(f.boss?line('Bossing',100):'')+(bonus?line('Guild bonus',bonus):'')+'</details>'
+ const figure=window.realm.model?'<canvas class="bossView defeated" width="420" height="420" data-kind="'+f.icon+'"></canvas>':art(f.icon,'large')
+ const news=!before&&classQuest()?'<p class="unlocked">New quest · Choose your class</p>':''
+ show(f.name+' defeated',figure+'<div class="spoils">'+summary+'<h3>Loot collected</h3><div class="prizes">'+dropMarkup(loot)+'</div>'+news+'</div>',btn('Continue','hide()'),'Victory · Level '+f.level)
+ $('sheet').classList.add('recap')
+}
+
 function fight(action){
  const f=s.foe
  if(!f)return
  if(f.boss&&f.slot!==cycle())return battle()
- if(action===1&&!f.guard){f.guard=true;f.turn++;draw();return battle('Blocked the attack.')}
+ if(action===1){if(f.guard)return;progress('spell');f.guard=true;f.turn++;draw();return battle('Blocked the attack.')}
  if(action===2){
   if(!s.potions||s.hp===maxHP())return
   s.potions--;s.hp=Math.min(maxHP(),s.hp+45);draw();return battle('You drank a healing draught.')
  }
- if(action===3){if(s.mana<20)return;s.mana-=20}
- const skill=action===3?'magic':action===4?'range':'melee'
- if(action===4)s.mana=Math.min(100,s.mana+5)
- progress(action===3?'spell':action===4?'archer':'duel')
- const damageOut=attackPower(skill,f)*(f.guard?2:1)*(action===3?2:1)
- f.hits??={};f.hits[skill]=(f.hits[skill]||0)+Math.min(f.hp,damageOut)
+ if(action!==0&&action!==3)return
+ const special=action===3,role=paths[s.role]
+ if(special&&(!role||s.mana<role[4]))return
+ if(special)s.mana-=role[4]
+ else s.mana=Math.min(100,s.mana+(s.role==='Mage'?15:5))
+ progress('duel')
+ f.shots=(f.shots||0)+1
+ const critical=s.role==='Archer'&&f.shots%3===0
+ const damageOut=Math.round(attackPower(f)*(f.guard?2:1)*(special?role[5]:1)*(critical?2:1))
  f.hp-=damageOut;f.guard=false
- if(f.hp<=0){
-  const reward=f.boss?100+f.level*3:8+f.level*2
-  const sum=Object.values(f.hits).reduce((a,b)=>a+b,0)
-  const award=Object.entries(f.hits).map(([kind,amount])=>'+'+gain(kind,Math.max(1,Math.round((f.boss?160:35)*amount/sum)))+' '+skills.find(row=>row[0]===kind)[2]+' XP')
-  if(f.boss){progress('boss');award.push('+'+gain('bossing',100)+' Bossing XP')}
-  s.gold+=reward;s.kills++;if(f.icon===5)s.pelts++
-  if(f.boss)s.wins[f.id]=cycle()
-  s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();window.realm.repaint()
-  return show('Victory',art(3,'large')+'<p>+'+gold(reward)+'<br>'+award.join('<br>')+(f.icon===5?'<br>+1 wolf pelt':'')+'</p>',btn('Continue','hide()'))
- }
- const damage=Math.max(1,Math.round((f.boss?14+f.level*1.6:6+f.level*.86)-armor()))*(f.turn++%3===2?2:1)
+ if(f.hp<=0)return victory(f)
+ const damage=Math.max(1,Math.round((f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)))*(f.turn++%3===2?2:1)
  s.hp-=damage
  if(s.hp<=0){
   s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
@@ -563,7 +669,7 @@ function mapInfo(){
 }
 function inspectSite(k){
  if(k===4)return show('Timber shed','<p>This marks a small mapped building. Its real use is unknown.</p>',btn('Nearby','nearbyPanel()'))
- show(['Woodland cabin','Wayside tavern','Stone stronghold'][k],'<p>Buildings follow mapped footprints. Look for a tankard or boss marker to visit a tavern.</p>',btn('Nearby','nearbyPanel()'))
+ show(['Building footprint','Wayside tavern','Large building'][k],'<p>Buildings follow mapped footprints. Look for a tankard or boss marker to visit a tavern.</p>',btn('Nearby','nearbyPanel()'))
 }
 let knocks=0,photoURL='',recoverAt=null
 const cooldown=id=>Math.max(0,(s.claims[id]||0)-Date.now())
