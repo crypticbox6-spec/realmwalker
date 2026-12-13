@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="24"><meta charset="utf-8">
+<html lang="en" data-release="25"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -407,6 +407,18 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 .prizes{flex-wrap:wrap}
 .prizes>div{min-width:21%}
 .prizes .art{max-width:100%}
+
+#recovery{position:absolute;z-index:5;pointer-events:none;transform:translateX(-50%);width:min(294px,calc(100% - 96px));display:grid;grid-template-columns:46px 1fr;gap:8px;align-items:center;padding:5px 12px 5px 5px;border:1px solid #edc384;border-radius:36px 12px 12px 36px;background:linear-gradient(#39281b,#180f0a);box-shadow:0 4px 14px #10090380,inset 0 0 0 2px #1d1008;color:#ffeac0;text-shadow:0 1px 3px #000;font: bold 13px Georgia,serif}
+#recovery[hidden]{display:none}
+#recoverFace{width:46px;height:46px;border:2px solid #ebc483;border-radius:50%;background:radial-gradient(#a17b4b,#332314)}
+#recovery>div{min-width:0}
+.recoverLine{display:flex;justify-content:space-between;white-space:nowrap;gap:4px;margin-bottom:4px}
+#recoverName{overflow:hidden;text-overflow:ellipsis}
+#recoverGain{color:#95ff9e;text-shadow:0 0 9px #5aff8066}
+.recoverTrack{position:relative;overflow:hidden;border:1px solid #bd975e;border-radius:5px;background:#110d0b;color:white;font: bold 12px/17px system-ui;text-shadow:0 1px 2px black,0 0 4px black}
+.recoverTrack span{position:absolute;inset:0 auto 0 0}
+#recoverGreen{background:linear-gradient(#a9fa76,#1fa35a);box-shadow:0 0 8px #91ff90,inset -2px 0 #d4ffbd}
+#recoverCount{position:relative}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -421,8 +433,13 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 
 <nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span><b id="giftBadge" hidden>✦</b>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
-<dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div></dialog>
+<dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div>
+<div id="recovery" role="status" hidden>
+ <canvas id="recoverFace" width="128" height="128"></canvas>
+ <div><div class="recoverLine"><b id="recoverName"></b><strong id="recoverGain"></strong></div>
+ <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
+</div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=24"></script><script src="game.js?v=24"></script>
+<script src="map.js?v=25"></script><script src="game.js?v=25"></script>
 </html>
 

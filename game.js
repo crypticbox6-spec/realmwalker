@@ -99,8 +99,9 @@ function draw(){
  $('encounter').hidden=!f
  $('encounter').innerHTML=f?'<span>'+f.name+' · Lv '+f.level+'</span>':''
 }
-function hide(){draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
+function hide(){dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
 function show(title,body,actions='',tag='Realmwalker'){
+ dismissRecovery()
  if(title!=='Customize')draft=null
  const sheet=$('sheet')
  sheet.classList.remove('duel','recap')
@@ -338,13 +339,55 @@ function item(k){
 
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+btn('Back',"panel('bag')",''))
  if(k==='bigLogs')return campPanel()
- const [i,n,c]=items[k],eat=['fish','potions','bandages','ether'].includes(k),wear=k==='helm'||k==='armor'
- show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?k==='ether'?'Restores 40 MP':'Restores '+(k==='potions'?45:20)+' HP':wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
+ const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=k==='helm'||k==='armor'
+ show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
-function consume(k){
- if(k==='ether'){if(s[k]&&s.mana<100){s[k]--;s.mana=Math.min(100,s.mana+40);draw()}}else if(s[k]&&s.hp<maxHP()){s[k]--;s.hp=Math.min(maxHP(),s.hp+(k==='potions'?45:20));draw()}
- panel('bag')
+
+const restores={fish:20,bandages:20,potions:45,ether:40}
+let recoveryRun=0
+function dismissRecovery(){
+ recoveryRun++
+ $('recovery').hidden=true
 }
+function recover(k,inBattle=false){
+ const mana=k==='ether',stat=mana?'mana':'hp',cap=mana?100:maxHP(),before=s[stat]
+ if(!Object.prototype.hasOwnProperty.call(restores,k)||!s[k]||before>=cap)return
+ const after=Math.min(cap,before+restores[k])
+ s[k]--;s[stat]=after
+ draw()
+ if(inBattle)battle('You drank a healing draught.')
+ else panel('bag')
+ const box=$('recovery'),run=++recoveryRun,unit=mana?'MP':'HP'
+ const target=inBattle?$('heroStats').getBoundingClientRect():null
+ box.style.left=target?target.left+target.width/2+'px':'50%'
+ box.style.top=target?Math.max(0,target.bottom-59)+'px':'6px'
+ box.style.width=target?Math.min(294,$('commands').getBoundingClientRect().width)+'px':''
+ $('recoverGain').textContent='+'+(after-before)+' '+unit
+ $('recoverName').textContent=(s.role||'Adventurer')+' · Lv '+level()
+ box.setAttribute('aria-label',items[k][1]+' restored '+(after-before)+' '+unit+'. '+after+' of '+cap+' '+unit)
+ const ctx=$('recoverFace').getContext('2d')
+ ctx.clearRect(0,0,128,128)
+ ctx.drawImage($('portrait'),0,0)
+ const fill=$('recoverBase'),gain=$('recoverGreen')
+ fill.style.background=mana?'linear-gradient(#74d9ff,#1665bc)':'linear-gradient(#ff9460,#b32615)'
+ fill.style.width=100*before/cap+'%'
+ gain.style.left=fill.style.width
+ box.hidden=false
+ const duration=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:1200
+ const start=performance.now()
+ function frame(t){
+  if(run!==recoveryRun)return
+  const elapsed=t-start,p=duration?Math.min(1,Math.max(0,elapsed-100)/duration):1
+  const amount=(after-before)*p*(2-p)
+  gain.style.width=100*amount/cap+'%'
+  $('recoverCount').textContent=Math.floor(before+amount)+' / '+cap+' '+unit
+  box.style.opacity=Math.min(1,Math.max(0,(duration+1200-elapsed)/280))
+  if(elapsed<duration+1200)requestAnimationFrame(frame)
+  else dismissRecovery()
+ }
+ frame(start)
+}
+function consume(k){recover(k)}
 function bindTurntable(canvas){
  if(!canvas)return
  if(draft&&canvas.dataset)canvas.dataset.focus="face"
@@ -673,14 +716,15 @@ function playMove(action){
 }
 
 function duelView(f,note,warning){
+ dismissRecovery()
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
  const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'Choose your move')
  const actions=moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()','')+'</div>'
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
- const status='<div class="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
- const lower='<div class="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
+ const status='<div class="heroStats" id="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
+ const lower='<div class="commands" id="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
  $('content').innerHTML=scene+'<span id="splat" role="status" hidden></span>'+top+lower
@@ -725,10 +769,7 @@ function fight(action,rolled){
  if(!f)return
  if(f.boss&&f.slot!==cycle())return battle()
  if(action===1){if(f.guard)return;progress('spell');f.guard=true;f.turn++;draw();return battle('Blocked the attack.')}
- if(action===2){
-  if(!s.potions||s.hp===maxHP())return
-  s.potions--;s.hp=Math.min(maxHP(),s.hp+45);draw();return battle('You drank a healing draught.')
- }
+ if(action===2)return recover('potions',true)
  if(action!==0&&action!==3)return
  const special=action===3,role=paths[s.role]
  if(special&&(!role||s.mana<role[4]))return
