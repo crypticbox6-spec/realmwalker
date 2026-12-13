@@ -101,9 +101,10 @@ function show(title,body,actions='',tag='Realmwalker'){
  if(title!=='Customize')draft=null
  const sheet=$('sheet')
  sheet.classList.remove('duel','recap')
- $('content').innerHTML='<small>'+tag+'</small><h2>'+title+'</h2>'+body+actions
+ $('sheetTag').textContent=tag
+ $('content').innerHTML='<h2>'+title+'</h2>'+body+actions
  if(!sheet.open)sheet.showModal()
- sheet.scrollTop=0
+ $('content').scrollTop=0
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
@@ -552,7 +553,7 @@ function duelView(f,note,warning){
  sheet.classList.remove('recap');sheet.classList.add('duel')
  $('content').innerHTML=scene+top+lower
  if(!sheet.open)sheet.showModal()
- sheet.scrollTop=0
+ $('content').scrollTop=0
 }
 
 function battle(note=''){
@@ -770,7 +771,34 @@ function rollLoot(id){
  for(const [k,t] of Object.entries(s.claims))if(t<=Date.now())delete s.claims[k]
  draw();return loot
 }
-function dropMarkup(loot){return loot.map(([k,n],i)=>'<div style="animation-delay:'+i*70+'ms">'+art(k==='gold'?3:items[k][0])+'<strong>+'+n+'</strong><em>'+(k==='gold'?'Gold':items[k][1])+'</em></div>').join('')}
+const lootNotes={
+ gold:'Spend gold at the Outfitter on armor and healing draughts.',
+ bones:'Animal bones collected after battle. Sell them at the marketplace for gold.',
+ pelts:'Thick wolf hide. Craft one pelt into a bandage, or combine two pelts with six iron ore to make Warden plate.',
+ meat:'Raw wolf meat. You can sell it at the marketplace. It cannot be eaten raw.',
+ bandages:'Use a bandage from your backpack to recover 20 HP.',
+ potions:'Drink a healing draught to recover 45 HP. You can also use one during battle.',
+ ether:'Drink this potion from your backpack to restore 40 mana.',
+ logs:'Use oak logs to craft a Warden helm or a healing draught. Campfires use Big Logs instead.',
+ ores:'Use three iron ore and one oak log for a Warden helm, or six ore and two pelts for Warden plate.',
+ gems:'Turn a gem into a mana potion with Crafting, or sell it at the marketplace.'
+}
+function inspectDrop(k){
+ if(!Object.prototype.hasOwnProperty.call(lootNotes,k))return
+ const [icon,name,price]=k==='gold'?[3,'Gold',0]:items[k]
+ const sheet=$('lootDetail')
+ $('lootName').textContent=name
+ $('lootInfo').innerHTML=art(icon,'large')+'<p>'+lootNotes[k]+'</p><strong>Owned · '+s[k].toLocaleString()+'</strong>'+(price?'<em>Sell for '+gold(price)+' each</em>':'')
+ if(!sheet.open)sheet.showModal()
+ $('lootScroll').scrollTop=0
+}
+function dropMarkup(loot){
+ return loot.map(([k,n],i)=>{
+  const [icon,name]=k==='gold'?[3,'Gold']:items[k]
+  return '<div style="animation-delay:'+i*70+'ms"><button class="inspectDrop" aria-label="Inspect '+name+', gained '+n+'" onclick="inspectDrop(\''+k+'\')">'+art(icon)+'<strong>+'+n+'</strong><em>'+name+'</em></button></div>'
+ }).join('')
+}
+
 function tapTavern(){
  const o=active
  if(!o||o.kind!=='inn'||!inReach(o)||bossFor(o.id)||cooldown(o.id)||knocks>=10)return
