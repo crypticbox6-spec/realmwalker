@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id), key='realmwalker.road.1'
 const fresh=()=>({m:0,hp:100,enemy:48,logs:0,guard:false,done:false})
 let s={...fresh(),wood:0,combat:0,gold:0,pelts:0,runs:0}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{}
-let watch=null,anchor=null,statusText='',page=''
+let lastFix=0,session=0,watch=null,anchor=null,statusText='',page=''
 const live=()=>watch!==null
 const lvl=x=>1+Math.floor(x/100)
 const remaining=n=>Math.max(0,Math.ceil(n-s.m))
@@ -10,10 +10,10 @@ const next=()=>s.logs<3?'oak':s.enemy?'wolf':'keep'
 const target=()=>({oak:12,wolf:24,keep:60}[next()])
 function draw(){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
- if(!live())window.realm?.practice(s.m)
+ document.documentElement.classList.toggle('waiting',!live()||!lastFix)
  $('hp').style.width=s.hp+'%'
  $('level').textContent='Lv '+lvl(s.wood+s.combat)+' · '+s.hp+' HP'
- $('gps').textContent=live()?'GPS · '+statusText:'Use GPS'
+ $('gps').textContent=live()?'GPS · '+statusText:'Retry GPS'
  $('gps').className=live()?'on':''
  for(const [id,name,n] of [['oak','Oak',12],['wolf','Wolf',24],['keep','Highkeep',60]]){
   $(id).textContent=name+' · '+(remaining(n)?remaining(n)+' m':s.done?'✓':id==='oak'?s.logs+'/3':id==='wolf'?'Fight':'Enter')
@@ -24,14 +24,14 @@ function draw(){
  $('wolf').hidden=$('beast').hidden=!s.enemy||!!remaining(24)||s.logs<3
  const objective=s.done?'Reward claimed':next()==='oak'?'Gather oak logs · '+s.logs+'/3':next()==='wolf'?'Defeat the wolf':'Finish patrol · Supply Highkeep'
  $('task').innerHTML='<small>Patrol · '+Math.floor(s.m)+' / 60 m</small>'+objective
- $('step').textContent=s.done?'Next patrol':remaining(target())?(live()?'Walk '+remaining(target())+' m':'Walk +'+Math.min(6,remaining(target()))+' m'):({oak:'Chop oak',wolf:'Face wolf',keep:'Claim reward'}[next()])
+ $('step').textContent=s.done?'Next patrol':remaining(target())?(!live()?'Retry GPS':!lastFix?'Finding GPS…':remaining(target())+' m to go'):({oak:'Chop oak',wolf:'Face wolf',keep:'Claim reward'}[next()])
 }
 function walk(m){if(!s.done){s.m=Math.min(60,s.m+m);draw()}}
 function step(){
  if(s.done)return panel('keep')
  if(!remaining(target()))return panel(next())
- if(live())return panel('gps')
- walk(Math.min(6,remaining(target())))
+ if(!live())return startGPS()
+ panel('gps')
 }
 function hide(){$('sheet').close();page=''}
 function show(title,body,actions=''){
@@ -42,7 +42,7 @@ const btn=(label,fn)=>'<button class="primary" onclick="'+fn+'">'+label+'</butto
 function panel(id){
  page=id
  
- if(id==='gps')return show('Walking mode','<p>Walk in any safe direction with this page open. Stop before interacting. Stay on public paths. This fantasy map is not for navigation.</p><p>OpenFreeMap receives your IP and requests for nearby map tiles. Exact GPS fixes stay in memory on this device. Walking credit pauses if accuracy is worse than 25 m. '+(live()?'Signal · '+statusText:'Use the Walk button to test indoors.')+'</p>',live()?btn('Stop GPS','stopGPS();hide()'):btn('Enable GPS','startGPS()'))
+ if(id==='gps')return show('Walking mode','<p>Walk in any safe direction with this page open. Stop before interacting. Stay on public paths. This fantasy map is not for navigation.</p><p>OpenFreeMap, Esri and, near Central Point, Jackson County receive your IP and nearby map tile requests. Exact GPS fixes stay in memory on this device. Walking credit pauses if accuracy is worse than 25 m. '+(live()?'Signal · '+statusText:'GPS is required to move.')+'</p>',live()?btn('Stop GPS','stopGPS();hide()'):btn('Enable GPS','startGPS()'))
  if(id==='bag')return show('Travel pack','<p>Oak logs · '+s.logs+' / 3<br>Wolf pelts · '+s.pelts+'<br>Gold · '+s.gold+'</p><p>Completed patrols · '+s.runs+'</p>',btn('Return to road','hide()'))
  if(id==='skills')return show('Skills',['Woodcutting','Combat'].map((name,i)=>{
   const xp=i?s.combat:s.wood
@@ -83,13 +83,18 @@ function claim(){
 function again(){if(s.done){Object.assign(s,fresh());hide();draw()}}
 function stopGPS(){
  if(live())navigator.geolocation.clearWatch(watch)
- watch=null;anchor=null;window.realm?.clear(s.m);draw()
+ session++;lastFix=0;watch=null;anchor=null;window.realm?.clear();draw()
 }
 function gpsFix({coords:c,timestamp:t}){
  if(!live()||document.hidden)return
- statusText=c.accuracy>25?'Low accuracy':'±'+Math.round(c.accuracy)+' m'
- if(c.accuracy>25){anchor=null;if(c.accuracy<=150)window.realm?.locate(c.latitude,c.longitude);return draw()}
- window.realm?.locate(c.latitude,c.longitude)
+ if(t<=lastFix)return
+ statusText='±'+Math.round(c.accuracy)+' m'
+ if(c.accuracy>45){
+  anchor=null;lastFix=0;window.realm?.clear('Waiting for precise GPS');return draw()
+ }
+ lastFix=t
+ window.realm?.locate(c.latitude,c.longitude,c.accuracy,c.speed>0.7?c.heading:null)
+ if(c.accuracy>25){anchor=null;return draw()}
  const now={lat:c.latitude,lon:c.longitude,t,acc:c.accuracy}
  if(anchor){
   const dt=(t-anchor.t)/1000
@@ -102,20 +107,27 @@ function gpsFix({coords:c,timestamp:t}){
  anchor=now;draw()
 }
 function startGPS(){
- if(!window.isSecureContext||!navigator.geolocation)return show('GPS unavailable','<p>Use HTTPS or localhost for GPS. You can still play with the Walk button.</p>',btn('Continue','hide()'))
+ if(live())return
+ if(!window.isSecureContext||!navigator.geolocation)return show('GPS unavailable','<p>Open this game in Safari over HTTPS with location services enabled.</p>',btn('Close','hide()'))
  hide();statusText='Finding'
- watch=navigator.geolocation.watchPosition(gpsFix,err=>{
-  if(!live())return
-  stopGPS();show('GPS paused','<p>'+(err.code===1?'Location permission was denied.':'Could not get a location fix.')+' Use the Walk button or try again outdoors.</p>',btn('Continue','hide()'))
- },{enableHighAccuracy:true,maximumAge:0,timeout:20000})
+ const current=++session
+ watch=navigator.geolocation.watchPosition(fix=>{if(current===session)gpsFix(fix)},err=>{
+  if(!live()||current!==session)return
+  if(err.code!==1){
+   statusText='Searching';anchor=null;lastFix=0;window.realm?.clear('Looking for GPS…');draw();return
+  }
+  stopGPS();show('Allow location','<p>Enable location for this site in Safari and switch on Precise Location. The game needs a real position to show your street.</p>',btn('Retry GPS','startGPS()'))
+ },{enableHighAccuracy:true,maximumAge:0,timeout:25000})
  draw()
 }
-document.addEventListener('visibilitychange',()=>{anchor=null})
+document.addEventListener('visibilitychange',()=>{
+ anchor=null
+ if(!document.hidden&&live()){stopGPS();startGPS()}
+})
 draw()
-
-
+startGPS()
 function mapInfo(){
- show('The realm around you','<p>Cabins mark small buildings. Larger footprints become taverns and tall or sprawling buildings become castles. Dirt trails follow mapped streets.</p><p>Tap 1:1 in GPS mode for a north-up view with a 10 m scale. Tap a roof to identify it. Footprints depend on local map coverage. Walk anywhere safe to unlock encounters. The patrol destination is fictional.</p>',live()?btn('Refresh map','realm.retry();hide()'):btn('Use GPS',"panel(&quot;gps&quot;)"))
+ show('The realm around you','<p>'+realm.details()+'</p><p>Cabins mark small buildings. Larger footprints become taverns and tall or sprawling buildings become castles. Dirt trails follow mapped streets.</p><p>The map faces north. The blue circle shows GPS uncertainty. Street names are estimates near intersections. Tap Tilt to change the view. Tap a roof to identify it. Local GIS data by Jackson County, Ashland, Medford and RVCOG. OpenStreetMap and Microsoft supplement coverage. Buildings can be missing or outdated. Walk anywhere safe to unlock encounters. The patrol destination is fictional.</p>',live()?btn('Refresh map','realm.retry();hide()'):btn('Use GPS',"panel(&quot;gps&quot;)"))
 }
 function inspectSite(kind){
  show(['Woodland cabin','Wayside tavern','Stone stronghold'][kind],'<p>'+['A small building','A larger building','A tall or expansive building'][kind]+' on the map. This landmark is scenery. No visit is needed.</p>',btn('Continue','hide()'))
