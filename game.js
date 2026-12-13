@@ -1,4 +1,166 @@
 const $=id=>document.getElementById(id),key='realmwalker.road.2'
+// Original one-shot effects, rendered once on demand and shared between plays.
+function renderCue(name){
+ const rate=32000,pcm=new Float32Array(rate*2),tau=2*Math.PI
+ let end=0,seed=148615
+ function rand(){seed=Math.imul(seed,1664525)+1013904223|0;return seed/2147483648}
+ function layer(at,seconds,amp,attack,decay,sample){
+  const offset=Math.round(at*rate),n=Math.round(seconds*rate)
+  end=Math.max(end,offset+n)
+  for(let i=0;i<n;i++){
+   const u=i/n,t=i/rate
+   pcm[offset+i]+=amp*Math.min(1,t/attack,(seconds-t)/.012)*Math.exp(-decay*u)*sample(t,u)
+  }
+ }
+ function note(at,hz,len,amp,to=hz,attack=.003,decay=5){
+  let phase=0
+  layer(at,len,amp,attack,decay,(t,u)=>{
+   phase+=tau*(to+(hz-to)*(1-u)**3)/rate
+   return Math.sin(phase)
+  })
+ }
+ function air(at,len,amp,low,high,rise=.004,decay=4){
+  let a=0,b=0
+  const l=1-Math.exp(-tau*low/rate),h=1-Math.exp(-tau*high/rate)
+  layer(at,len,amp,rise,decay,()=>{
+   const x=rand();a+=(x-a)*h;b+=(x-b)*l
+   return (a-b)*2
+  })
+ }
+ function bell(at,hz,amp,len=.65){
+  note(at,hz,len,amp,hz,.007)
+  note(at,hz*2.004,len*.62,amp*.38)
+  note(at,hz*3.02,len*.29,amp*.16)
+ }
+ function chord(notes,spacing,amp){notes.forEach((f,i)=>bell(i*spacing,f,amp,.77))}
+ function thud(at,f=175,amp=.57){
+  note(at,f,.22,amp,65);note(at,2*f,.092,amp*.44,135)
+  air(at,.135,.32,210,2800)
+ }
+ function metal(at,f,amp){
+  air(at,.07,.31,1450,8600)
+  ;[1,1.61,2.36,3.47,4.66].forEach((k,i)=>note(at,f*k,.54-i*.067,amp/(1+i*.5),f*k*.997))
+ }
+ function sweep(len,amp){
+  air(0,len,amp,140,1750,len*.56,1.35)
+  air(len*.26,len*.72,amp*.49,1080,6400,len*.38,1.6)
+ }
+ function water(at,size){
+  air(at,.41,.26*size,330,4400,.028)
+  for(let i=0;i<12;i++){
+   const f=390+450*(1+rand())
+   note(at+i*.026,f,.064,.095*size,f*1.68)
+  }
+ }
+ function growl(f,len){
+  air(0,len,.32,80,980,.08,2.5)
+  for(let i=1;i<7;i++)layer(0,len,.32/i,.063,2.3,(t,u)=>Math.sin(tau*f*i*t*(1.23-.31*u)+.38*i*Math.sin(127*t)+.16*rand()))
+ }
+ switch(name){
+  case 'spawn':chord([392,587],.105,.25);break
+  case 'goblin':growl(188,.33);note(.1,620,.24,.16,334);break
+  case 'wolf':growl(105,.65);break
+  case 'highwayman':sweep(.35,.4);metal(.13,690,.17);break
+  case 'boss':growl(71,1.23);thud(.09,120);note(.14,185,1.18,.23,82,.12,2);break
+  case 'strike':sweep(.3,.48);break
+  case 'sword':sweep(.32,.68);note(.045,1360,.26,.12,420,.094,1.6);break
+  case 'staff':sweep(.37,.57);note(0,185,.32,.37,854,.05,2);note(.08,610,.31,.15,1470,.035);break
+  case 'bow':note(0,345,.19,.39,132);note(0,710,.135,.18,420);air(.025,.27,.33,710,5500,.049);break
+  case 'brace':thud(.015);metal(.014,570,.32);break
+  case 'hit':thud(.002,247);air(.01,.13,.26,700,6400);break
+  case 'counter':air(0,.15,.29,200,2800,.065,1.4);thud(.115,135);break
+  case 'fall':air(0,.45,.25,95,1370,.09);thud(.195,141,.51);break
+  case 'victory':chord([392,494,587,784],.11,.34);bell(.33,392,.21,1);break
+  case 'defeat':chord([330,294,220,165],.15,.34);break
+  case 'chop':thud(0,302,.41);note(0,573,.119,.32,445);air(.004,.121,.38,900,4500);note(.027,220,.145,.36,160);break
+  case 'timber':air(0,.54,.29,240,2200,.085,1.6);for(let i=0;i<9;i++)air(i*.035,.032,.31,470,5000);thud(.34,156);break
+  case 'mine':thud(0,235,.36);metal(.002,831,.29);air(.062,.22,.19,740,5200);break
+  case 'crumble':for(let i=0;i<9;i++){const f=155+rand()*77;note(i*.046,f*2,.111,.29,f);air(i*.046,.13,.23,270,2500)}break
+  case 'cast':sweep(.27,.39);water(.286,.9);break
+  case 'bite':water(0,.45);bell(.03,880,.29,.36);bell(.13,1320,.25,.38);break
+  case 'reel':water(0,1.3);for(let i=0;i<13;i++)air(.12+i*.034,.029,.16,1150,6100);bell(.84,659,.24);bell(.93,988,.22);break
+  case 'heal':chord([523,659,784],.11,.26);note(0,310,.64,.24,810,.09,2.4);break
+  case 'coin':metal(0,1440,.21);metal(.082,1810,.19);break
+  case 'reward':chord([659,988,1318],.093,.25);break
+  case 'equip':air(0,.18,.3,360,1900);metal(.05,640,.19);break
+  case 'craft':metal(0,580,.24);metal(.205,860,.23);bell(.34,1175,.19);break
+  case 'knock':thud(0,206,.36);note(0,428,.12,.26,328);break
+  case 'inn':chord([330,494,554,659],.11,.23);break
+  case 'fire':air(0,.66,.35,130,1850,.081,2.1);for(let i=0;i<8;i++)air(.06+i*.08,.045,.24,800,5800);break
+  case 'menu':note(0,442,.082,.19,300);note(.022,735,.075,.11);break
+ }
+ const out=pcm.slice(0,end)
+ for(let i=0;i<end;i++)out[i]=.66*Math.tanh(out[i]*1.45)
+ return {out,rate}
+}
+
+const effects=(()=>{
+ const Audio=window.AudioContext||window.webkitAudioContext
+ const pref='realmwalker.muted'
+ let ctx,muted=false,variation=0
+ const buffers=new Map(),playing=new Set()
+ try{muted=localStorage.getItem(pref)==='1'}catch{}
+ const controls=['mapSound','panelSound'].map($).filter(Boolean)
+ function sync(){
+  for(const b of controls){
+   b.hidden=!Audio
+   b.setAttribute?.('aria-label',muted?'Enable sound effects':'Mute sound effects')
+   b.setAttribute?.('aria-pressed',String(!muted))
+   b.classList.toggle('muted',muted)
+  }
+ }
+ function unlock(){
+  if(!Audio||muted||document.hidden)return
+  try{
+   if(!ctx||ctx.state==='closed'){ctx=new Audio();buffers.clear()}
+   if(ctx.state!=='running')ctx.resume().catch(()=>{})
+  }catch{}
+ }
+ function stop(){
+  for(const source of playing)try{source.stop()}catch{}
+  playing.clear()
+ }
+ function play(name,delay=0){
+  if(!ctx||muted||document.hidden||ctx.state==='closed')return
+  try{
+   if(!buffers.has(name)){
+    const {out,rate}=renderCue(name)
+    if(!out.length)return
+    const buffer=ctx.createBuffer(1,out.length,rate)
+    buffer.getChannelData(0).set(out);buffers.set(name,buffer)
+   }
+   const source=ctx.createBufferSource()
+   source.buffer=buffers.get(name)
+   source.playbackRate.value=1+Math.sin(++variation*2.4)*.025
+   source.connect(ctx.destination)
+   source.onended=()=>{source.disconnect();playing.delete(source)}
+   playing.add(source);source.start(ctx.currentTime+delay)
+  }catch{}
+ }
+ function toggle(){
+  muted=!muted
+  try{localStorage.setItem(pref,muted?'1':'0')}catch{}
+  sync()
+  if(muted)stop()
+  else{unlock();play('menu')}
+ }
+ if(Audio){
+  for(const event of ['pointerdown','touchend','keydown','click'])document.addEventListener(event,unlock,true)
+  document.addEventListener('visibilitychange',()=>{
+   if(document.hidden){stop();ctx?.suspend().catch(()=>{})}
+   else if(ctx)unlock()
+  })
+  window.addEventListener('pagehide',stop)
+  document.addEventListener('click',e=>{
+   if(e.target.closest?.('footer nav button,.tabs button,.skillTile,.slot,.inspectDrop')&&!e.target.closest('button:disabled'))play('menu')
+  },true)
+  for(const b of controls)b.addEventListener('click',toggle)
+ }
+ sync()
+ return {play,stop}
+})()
+const sound=effects.play
+
 const s={cooked:0,woodHelm:0,wizardHat:0,leatherHelm:0,rawFish:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
 // Retire pre-reset saves. Older tabs can only write to the retired keys.
 try{localStorage.removeItem('realmwalker.road.1')}catch{}
@@ -78,7 +240,7 @@ function dailyPanel(){
 function openBoxes(){
  if(!s.boxes)return
  const totals={},count=s.boxes
- s.boxes=0
+ sound('reward');s.boxes=0
  for(let i=0;i<count;i++)for(const [k,n] of tavernDrops())totals[k]=(totals[k]||0)+n
  for(const [k,n] of Object.entries(totals))s[k]+=n
  draw()
@@ -188,7 +350,7 @@ function lessonJournal(){
 function turnIn(i){
  if(s.lesson!=='quests'||i!==(s.trainingClaims||0)||!trainingQuests[i])return
  const [,,,xp,g]=trainingQuests[i]
- s.trainingClaims=i+1;s.combat+=xp;s.gold+=g
+ sound(i===2?'victory':'reward');s.trainingClaims=i+1;s.combat+=xp;s.gold+=g
  if(i===2)s.lesson='class'
  draw();lessonJournal()
 }
@@ -211,7 +373,7 @@ function finishLessons(){
  hide();startGPS();window.realm.repaint()
 }
 
-function hide(){harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
+function hide(){if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
  harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
@@ -269,7 +431,7 @@ function journal(msg=''){
 function claimQuest(id){
  const q=quests.find(q=>q[0]===id)
  if(!q||!ready(q))return
- s.rewarded[id]=true;s.gold+=q[5];draw();journal(q[1]+' · +'+gold(q[5]))
+ sound('reward');s.rewarded[id]=true;s.gold+=q[5];draw();journal(q[1]+' · +'+gold(q[5]))
 }
 const recipes=[
  ['bandages',{pelts:1},15],['potions',{fish:1,logs:1},20],['ether',{gems:1},25],
@@ -289,7 +451,7 @@ function makeItem(i){
  if(!recipe||!canMake(recipe))return
  const [k,needs,amount]=recipe
  for(const [key,n] of Object.entries(needs))s[key]-=n
- s[k]++;progress('made');const xp=gain('craft',amount);draw()
+ sound('craft');s[k]++;progress('made');const xp=gain('craft',amount);draw()
  workshop(items[k][1]+' · +'+xp+' Crafting XP')
 }
 function skillInfo(index){
@@ -332,6 +494,9 @@ function workHit(){
  h.hits++
  const done=h.hits===h.goal
  playTool(h,done)
+ sound('strike',h.rock?.105:0)
+ sound(h.rock?'mine':'chop',h.rock?.405:.245)
+ if(done)sound(h.rock?'crumble':'timber',h.rock?.49:.32)
  const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs'
  let xp
  if(done){
@@ -379,9 +544,9 @@ function wearWeapon(k){
  if(!starters[k]||!s[k])return
  if(s.lesson==='weapon'){
   if(k!==classWeapons[s.role])return
-  s.weapon=k;return lessonNext('character')
+  sound('equip');s.weapon=k;return lessonNext('character')
  }
- s.weapon=s.weapon===k?'':k
+ sound('equip');s.weapon=s.weapon===k?'':k
  draw();panel('equipment')
 }
 
@@ -434,18 +599,18 @@ function buy(k){
  if(s.lesson&&(s.lesson!=='supplies'||k!==(s.helm?'cooked':'helm')))return
  if(k==='cooked'){
   if(s.gold<50)return
-  s.gold-=50;s.cooked+=5
+  sound('coin');s.gold-=50;s.cooked+=5
   if(s.lesson)return lessonNext('complete')
   draw();return panel('shop','Five cooked trout added to your backpack.')
  }
  if(s.lesson==='supplies'&&k==='helm'&&!s.helm&&s.gold>=prices.helm)s.head=1
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
- s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
+ sound('coin');s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
 }
 function sell(k){
  const total=s[k]*items[k][2]
  if(!total)return
- s.gold+=total;s[k]=0;draw();panel('market','Received '+gold(total)+'.')
+ sound('coin');s.gold+=total;s[k]=0;draw();panel('market','Received '+gold(total)+'.')
 }
 function gear(slot,k){
  const [i,n]=items[k]
@@ -475,7 +640,7 @@ function equip(k){
   const id=k==='helm'?1:k
   s.head=s.head===id?0:id
  }else return
- draw();panel('equipment')
+ sound('equip');draw();panel('equipment')
 }
 
 function item(k){
@@ -497,7 +662,7 @@ function recover(k,inBattle=false){
  const mana=k==='ether',stat=mana?'mana':'hp',cap=mana?100:maxHP(),before=s[stat]
  if(!Object.prototype.hasOwnProperty.call(restores,k)||!s[k]||before>=cap)return
  const after=Math.min(cap,before+restores[k])
- s[k]--;s[stat]=after
+ sound('heal');s[k]--;s[stat]=after
  draw()
  if(inBattle)battle('You drank a healing draught.')
  else panel('bag')
@@ -667,7 +832,7 @@ function chooseRole(role){
  if(!Object.prototype.hasOwnProperty.call(paths,role)||s.role===role||(!s.role&&!classQuest()))return
  const first=!s.role
  if(!first){s.pastCombat+=s.combat;s.combat=0}
- s.role=role
+ sound('victory');s.role=role
  const reward=first&&grantClassWeapon()
  if(s.lesson==='class')s.lesson='weapon'
  if(s.foe){s.foe.guard=false;s.foe.shots=0}
@@ -780,6 +945,9 @@ function fishingStock(o){
  return stock
 }
 function fishingPhase(h,phase,note){
+ if(phase==='waiting')sound('cast')
+ if(phase==='bite')sound('bite')
+ if(phase==='reeling')sound('reel')
  h.phase=phase;h.busy=phase==='waiting'||phase==='reeling'||phase==='empty'
  const a=$('arena'),button=$('workAction'),stock=h.stock
  if(a?.dataset){
@@ -847,7 +1015,7 @@ function lightFire(){
  if(currentCamp()||s.bigLogs<10||!validFix())return campPanel()
  const spot=window.realm.campSpot()
  if(!spot)return campPanel()
- s.bigLogs-=10
+ sound('fire');s.bigLogs-=10
  const xp=gain('camping',40)
  camp={...spot,kind:'camp',id:'camp',expires:Date.now()+900000,lure:false}
  rememberCamp();draw();window.realm.repaint();campPanel('Campfire lit · +'+xp+' Camping XP')
@@ -915,6 +1083,7 @@ function checkEncounters(){
 setInterval(()=>{checkEncounters();updateCampPanel()},1000)
 
 function spawn(f){
+ if(!f.boss&&!$('sheet').open)sound('spawn')
  delayEnemy(!!(campingHere()&&camp.lure))
  const hp=f.boss?120+f.level*8:24+f.level*5
  s.foe={...f,hp,max:hp,guard:false,turn:0};draw()
@@ -969,6 +1138,11 @@ function playMove(action){
  const power=action===1?0:damageFor(f,action)
  const reply=action!==1&&f.hp>power,down=action!==1&&!reply
  view.dataset.motion=action===1?'brace':action===0&&s.weapon?s.weapon:s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:s.weapon||({Archer:'bow',Mage:'staff',Warrior:'sword'})[s.role]||'strike'
+ sound(cue)
+ if(power)sound('hit',reduced?.055:.36)
+ if(reply)sound('counter',reduced?.27:.615)
+ if(down)sound('fall',reduced?.14:.505)
  view.dataset.at=performance.now()
  if(reply)view.dataset.reply='1'
  if(down)view.dataset.down='1'
@@ -1001,12 +1175,14 @@ function battle(note=''){
  const f=s.foe
  if(!f)return hide()
  if(f.boss&&f.slot!==cycle()){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();return show('The siege has ended','<p>The tavern is quiet again.</p>')}
+ if(!note||!f.engaged)sound(f.boss?'boss':({4:'goblin',5:'wolf',6:'highwayman'})[f.icon]||'spawn')
  if(!f.engaged){f.engaged=true;draw()}
  const warning=f.turn%3===2
  duelView(f,note,warning)
 }
 function retreat(){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();hide();window.realm.repaint()}
 function victory(f){
+ sound('victory')
  const before=classQuest(),base=f.boss?160:35
  const combat=gain('combat',base),bossing=f.boss?gain('bossing',100):0
  const bonus=combat-base+bossing-(f.boss?100:0)
@@ -1049,7 +1225,7 @@ function fight(action,rolled){
  const damage=Math.max(1,Math.round((f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)))*(f.turn++%3===2?2:1)
  s.hp-=damage
  if(s.hp<=0){
-  s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
+  sound('defeat');s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
   return show('You withdrew','<p>You recover at half health. Your items are safe.</p>',btn('Continue','hide()'))
  }
  draw();battle('Dealt '+damageOut+' · Took '+damage+' damage')
@@ -1138,6 +1314,7 @@ function updateInn(){
 }
 setInterval(updateInn,1000)
 function innView(o){
+ sound('inn')
  recoverAt=o;knocks=0
  show('The Golden Stag','<img class="interior" src="tavern.png" alt="A glowing hearth and friendly innkeeper"><p id="resting"></p><p>“Welcome in, traveler. Knock on the sign for your bundle.”</p>',btn('<span id="timer">Knock for loot</span>','beginKnock()')+btn('Shop',"panel('shop')",''),esc(o.label||'Wayside tavern'))
  updateInn()
@@ -1243,11 +1420,12 @@ function dropMarkup(loot){
 function tapTavern(){
  const o=active
  if(!o||o.kind!=='inn'||!inReach(o)||bossFor(o.id)||cooldown(o.id)||knocks>=10)return
- knocks++
+ knocks++;sound('knock')
  const img=$('shopPhoto')
  if(img.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)img.animate([{transform:'translateX(-5px) rotate(-1deg) scale(1.05)'},{transform:'translateX(5px) rotate(1deg) scale(1.05)'},{transform:'none'}],140)
  $('percent').textContent=$('fill').style.width=knocks*10+'%'
  if(knocks!==10)return
+ sound('reward',.13)
  const loot=rollLoot(o.id)
  $('drops').innerHTML=dropMarkup(loot)
  $('knock').disabled=true

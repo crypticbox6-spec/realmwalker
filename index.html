@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="39"><meta charset="utf-8">
+<html lang="en" data-release="41"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -564,11 +564,19 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 @keyframes lessonPulse{50%{box-shadow:0 0 0 8px #fff0ac4f,0 0 24px #ffcb54}}
 @media(prefers-reduced-motion:reduce){#lessonPin{animation:none}}
 @media(max-height:460px){.fieldLesson footer{bottom:calc(var(--safeB) + 19px)}.fieldLesson #coach{padding:7px 10px}.fieldLesson #coachTitle{font-size:16px}.fieldLesson #coachText{font-size:12px}}
+
+.soundToggle{display:grid;place-items:center;position:absolute;height:44px;width:44px;min-height:44px;margin:0;padding:0;border-radius:50%;background:var(--glass);border:1px solid #f1d29b73;color:#ffe0a2;box-shadow:var(--lift);z-index:4}
+.soundToggle[hidden],.soundToggle.muted .waves,.soundToggle:not(.muted) .quiet{display:none}
+.soundToggle.muted{color:var(--mist)}
+#panelSound{top:5px;left:6px}
+.duel #panelSound{top:calc(var(--safeT) + 6px);left:calc(var(--safeL) + 6px)}
+#mapSound{top:calc(var(--safeT) + clamp(82px,21cqw,116px));right:calc(var(--safeR) + 15px)}
+@media(max-height:530px){#mapSound{top:calc(var(--safeT) + 64px);right:calc(var(--safeR) + 8px)}}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
 <button id="steps" onclick="dailyPanel()"><span id="stepText"></span><span id="boxCount"></span><span id="stepTrack"><b id="stepFill"></b></span></button></div><button id="compass" aria-label="Point north" onclick="realm.rotate(0)"><span id="needle"><b>N</b><b>E</b><b>S</b><b>W</b></span></button></header>
-<canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Finding GPS…</button><div id="zoom"><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
+<canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Finding GPS…</button><button class="soundToggle" id="mapSound" type="button" aria-label="Sound effects" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path class="waves" d="M16 8q3.6 4 0 8m3-11q6 7 0 14"/><path class="quiet" d="m16 9 6 6m0-6-6 6"/></svg></button><div id="zoom"><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
 <button id="lessonPin" hidden onclick="trainAt(this.dataset.stage)"></button><div id="creatures"></div><div id="player"><canvas id="figure" aria-label="Traveler"></canvas><button id="mentor" aria-label="Speak to Rowan about choosing your class" hidden onclick="meetRowan()"><b>!</b><canvas id="mentorMap" width="256" height="256"></canvas></button></div><button id="home" hidden onclick="realm.cameraMode('follow')">◎ Return to me</button>
 <div id="trail" hidden><button onclick="openTrail()"><span id="arrow">↑</span><span><b id="trailTitle"></b><em id="trailNote"></em></span></button><button onclick="realm.stopTrack()" aria-label="Stop tracking">×</button></div>
 <button id="nearby" onclick="nearbyPanel()">✦ Nearby</button>
@@ -578,13 +586,13 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 
 <nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
-<dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div>
+<dialog id="sheet"><button class="soundToggle" id="panelSound" type="button" aria-label="Sound effects" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path class="waves" d="M16 8q3.6 4 0 8m3-11q6 7 0 14"/><path class="quiet" d="m16 9 6 6m0-6-6 6"/></svg></button><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div>
 <div id="recovery" role="status" hidden>
  <canvas id="recoverFace" width="128" height="128"></canvas>
  <div><div class="recoverLine"><b id="recoverName"></b><strong id="recoverGain"></strong></div>
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=39"></script><script src="game.js?v=39"></script>
+<script src="map.js?v=41"></script><script src="game.js?v=41"></script>
 </html>
 
