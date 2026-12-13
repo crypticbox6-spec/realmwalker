@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="35"><meta charset="utf-8">
+<html lang="en" data-release="36"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -387,8 +387,8 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 #encounter:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#e1b276}
 .wardrobe #beardField[hidden]{display:none}
 .focusLook{font-size:14px;min-height:40px;padding:5px 14px}
-#tintField[hidden]{display:none}
-#tintField input{display:block;margin-top:5px;width:100%;height:42px;padding:3px;background:#29190f;border:1px solid #bb9156;border-radius:6px}
+
+
 .art.headArt{background-image:url(headgear.svg);background-size:300% 100%}
 .prizes{flex-wrap:wrap}
 .prizes>div{min-width:21%}
@@ -435,6 +435,16 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 #sheet .guideAction:not(:disabled){outline:2px solid #ffdc76;box-shadow:0 0 12px #ffc63885}
 #sheet .lessonGrid .slot:disabled{opacity:1;filter:none}
 @media(max-height:450px){#coach{padding:7px 14px}#coachTitle{font-size:17px;margin-bottom:1px}#coachText{font-size:14px}}
+
+.dyePreview{position:sticky;top:0;z-index:2;padding:4px 0 7px;background:radial-gradient(ellipse at 50% 55%,#744d2c,#291b10 74%);border-radius:9px;border-bottom:1px solid #936536}
+.lookModes{display:flex;justify-content:center;gap:6px}
+.lookModes button{font-size:14px;padding:5px 10px;min-height:38px;margin:0}
+.wardrobe .swatch input{display:block;margin-top:5px;width:100%;height:44px;padding:4px;background:#29190f;border:1px solid #bb9156;border-radius:7px;cursor:pointer}
+.swatch input::-webkit-color-swatch-wrapper{padding:0}
+.swatch input::-webkit-color-swatch{border:none;border-radius:4px}
+.wardrobe.dyeGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.dyePreview img{max-height:22dvh;object-fit:contain}
+@media(max-height:600px){.dyePreview{position:relative}}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -456,6 +466,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=35"></script><script src="game.js?v=35"></script>
+<script src="map.js?v=36"></script><script src="game.js?v=36"></script>
 </html>
 

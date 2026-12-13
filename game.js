@@ -21,7 +21,7 @@ const live=()=>watch!==null
 const lvl=x=>Math.min(100,1+Math.floor(x/100))
 const level=()=>lvl(s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0))
 const maxHP=()=>100+(level()-1)*5
-window.wardenGear=()=>draft?{...draft,role:s.role}:{...s.look,role:s.role,head:s.head,body:s.body,weapon:s.weapon}
+window.wardenGear=()=>draft?{...draft,role:s.role,head:previewGear?s.head:0,body:previewGear?s.body:0}:{...s.look,role:s.role,head:s.head,body:s.body,weapon:s.weapon}
 const armor=()=>(s.head===1?2:0)+s.body*4
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -539,7 +539,7 @@ const paths={
  Archer:[21,'Every third attack deals double damage.','Quick shot','Volley',20,1.7]
 }
 const classQuest=()=>!s.role&&lvl(s.combat)>=5
-const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],hair:['Chestnut','Black','Copper','Gold','Silver','Custom'],cut:['Bald','Comb Over','Slick Back','Ponytail','Mohawk','Fade','Curly','Long Curls','Long Straight','Long Braid','Braided','Split','Swept','Crop'],coat:['Teal','Crimson','Sage','Violet','Cobalt'],beard:['Clean-shaven','Stubble','Goatee','Trimmed','Full']}
+const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],cut:['Bald','Comb Over','Slick Back','Ponytail','Mohawk','Fade','Curly','Long Curls','Long Straight','Long Braid','Braided','Split','Swept','Crop'],beard:['Clean-shaven','Stubble','Goatee','Trimmed','Full']}
 let draft=null
 function character(){
  draft=null
@@ -549,12 +549,44 @@ function character(){
  show('Character',model()+'<strong>'+(s.playerName?esc(s.playerName)+' · ':'')+role+' · Combat '+combatLabel()+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
  '<div class="tabs">'+btn('Equipment',"panel('equipment')",'')+btn('Customize','customize()','')+btn('Guild hall',"panel('guild')",'')+'</div>','Road warden')
 }
+const hairPresets={Chestnut:'#49291b',Black:'#211b21',Copper:'#b84316',Gold:'#e4ac55',Silver:'#d3cfc5'}
+const coatPresets={Teal:'#236773',Crimson:'#8e2936',Sage:'#467547',Violet:'#644486',Cobalt:'#264e91'}
+const validDye=v=>/^#[a-f0-9]{6}$/i.test(v)
+let previewGear=false
+function outfitDefaults(){
+ const cloth={Mage:'#7643c5',Archer:'#398148',Warrior:'#b51e18'}[s.role]||'#a51919'
+ return {tunic:coatPresets[s.look.coat]||coatPresets.Teal,trousers:'#172736',boots:'#57301e',gloves:'#57301e',belt:'#57301e',scarf:cloth,cape:cloth,pack:'#663623',trim:'#e2a347',helm:'#647986',armor:'#647986',woodHelm:'#b67736',leatherHelm:'#894124',wizardHat:'#48317b'}
+}
+function picker(key,label,color){
+ return '<label class="swatch">'+label+'<input type="color" name="'+key+'" value="'+color+'" oninput="dress(this.name,this.value)" onchange="dress(this.name,this.value)"></label>'
+}
 function customize(){
- draft={...s.look}
+ previewGear=false
+ draft={...s.look,colors:{...s.look.colors}}
+ if(draft.hair!=='Custom'||!validDye(draft.tint))draft.tint=hairPresets[draft.hair]||hairPresets.Chestnut
+ draft.hair='Custom'
  const first=s.lesson==='create'
  const name=first?'<label class="nameField">Adventurer name<input id="playerName" autocomplete="off" maxlength="20" placeholder="Choose a name" enterkeyhint="done" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()"><span id="nameHelp" role="alert"></span></label>':''
- show('Customize',name+model()+btn('Show full body','toggleFace(this)','focusLook')+'<div class="wardrobe">'+Object.entries(styleOptions).map(([k,values],i)=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+['Gender','Skin tone','Hair color','Hair style','Tunic','Beard'][i]+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+values.map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<label id="tintField"'+(draft.hair==='Custom'?'':' hidden')+'>Custom color<input type="color" oninput="dress(\'tint\',this.value)" value="'+(/^#[a-f0-9]{6}$/i.test(draft.tint)?draft.tint:'#49291b')+'"></label></div>',
- first?btn('Begin training','lessonStart()'):btn('Save look','saveLook()')+btn('Cancel','character()',''),first?'Welcome to Realmwalker':'Preview · without armor')
+ const fields={gender:'Gender',skin:'Skin tone',cut:'Hair style',beard:'Beard'}
+ const styles=Object.entries(fields).map(([k,label])=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+label+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+styleOptions[k].map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')
+ const labels={tunic:'Tunic',trousers:'Trousers',boots:'Boots',gloves:'Gloves',belt:'Belt',scarf:'Scarf',cape:'Cape',pack:'Backpack',trim:'Trim'}
+ if(s.head){const k=s.head===1?'helm':s.head;labels[k]=items[k][1]}
+ if(s.body)labels.armor='Warden plate'
+ const defaults=outfitDefaults()
+ const colors=Object.entries(labels).map(([k,label])=>picker(k,label,validDye(draft.colors[k])?draft.colors[k]:defaults[k])).join('')
+ const preview='<div class="dyePreview">'+model()+'<div class="lookModes"><button id="faceMode" onclick="toggleFace(this)">Show full body</button>'+((s.head||s.body)?'<button id="gearMode" onclick="setGearView(!previewGear)">Show gear</button>':'')+'</div></div>'
+ show('Customize',name+preview+'<div class="wardrobe">'+styles+picker('tint','Hair color',draft.tint)+'</div><h3>Outfit colors</h3><div class="wardrobe dyeGrid">'+colors+'</div>',
+ first?btn('Begin training','lessonStart()'):btn('Save look','saveLook()')+btn('Cancel','character()',''),first?'Welcome to Realmwalker':'Appearance')
+}
+function setGearView(worn){
+ previewGear=!!worn
+ if($('gearMode'))$('gearMode').textContent=previewGear?'Hide gear':'Show gear'
+}
+function dyeView(face,gear){
+ const canvas=$('modelPreview')
+ if(canvas?.dataset)canvas.dataset.focus=face?'face':'full'
+ $('faceMode').textContent=face?'Show full body':'Show face'
+ setGearView(gear)
 }
 function toggleFace(button){
  const canvas=$('modelPreview')
@@ -564,10 +596,16 @@ function toggleFace(button){
  button.textContent=full?'Show face':'Show full body'
 }
 function dress(k,v){
- if(draft&&k==='tint'&&/^#[a-f0-9]{6}$/i.test(v)){draft.tint=v;return}
+ if(draft&&k==='tint'&&validDye(v)){draft.tint=v;dyeView(true,false);return}
+ if(draft&&Object.prototype.hasOwnProperty.call(outfitDefaults(),k)&&validDye(v)){
+  draft.colors[k]=v
+  const head=k==='helm'||goblinHats.includes(k)
+  dyeView(head,head||k==='armor')
+  return
+ }
  if(!draft||!styleOptions[k]?.includes(v))return
  draft[k]=v
- if(k==='hair')$('tintField').hidden=v!=='Custom'
+ if(k==='cut'||k==='beard')dyeView(true,false)
  if(k==='gender')$('beardField').hidden=v!=='Male'
 }
 function saveLook(){if(!draft)return;s.look={...draft};draft=null;draw();character()}
