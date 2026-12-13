@@ -307,7 +307,7 @@ function retryTraining(){
 }
 function trainAt(kind){
  if(kind!==s.lesson||!mapLessons[kind]||!live()||!lastFix||$('sheet').open)return
- if(kind==='fight')return battle('Tap Attack to defeat the goblin.')
+ if(kind==='fight')return battle('Defeat the goblin.')
  visitSite({id:'lesson-'+kind,kind,training:true})
 }
 function resumeLesson(){
@@ -840,9 +840,13 @@ function chooseRole(role){
  show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
 function moves(f){
- if(!s.role)return btn(starters[s.weapon]||'Attack','fight(0)')
- const [icon,,basic,special,mp]=paths[s.role]
- return '<div class="moves classMoves">'+btn(art(s.weapon?items[s.weapon][0]:icon)+(starters[s.weapon]||basic)+(s.role==='Archer'?' · '+(f.shots%3||0)+'/3':''),'fight(0)','')+btn(art(icon)+special+' · '+mp+' MP','fight(3)','',s.mana<mp)+'</div>'
+ const role=paths[s.role]
+ const basic=starters[s.weapon]||role?.[2]||'Attack'
+ const combo=s.role==='Archer'?' · '+(f.shots%3||0)+'/3':''
+ const hint='<div class="tapHint">Tap anywhere to attack · '+basic+combo+'</div>'
+ if(f.training||!role)return hint
+ const [icon,,,special,mp]=role
+ return hint+'<div class="moves classMoves">'+btn(art(icon)+special+' · '+mp+' MP','playMove(3)','',s.mana<mp)+'</div>'
 }
 
 const period=7200000
@@ -1159,14 +1163,14 @@ function duelView(f,note,warning){
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
- const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'Choose your move')
- const actions=f.training?moves(f):moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()','')+'</div>'
+ const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'')
+ const actions=f.training?moves(f):moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+'</div>'
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status='<div class="heroStats" id="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
  const lower='<div class="commands" id="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
- $('content').innerHTML=scene+'<span id="splat" role="status" hidden></span>'+top+lower
+ $('content').innerHTML=scene+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
 }
@@ -1179,6 +1183,10 @@ function battle(note=''){
  if(!f.engaged){f.engaged=true;draw()}
  const warning=f.turn%3===2
  duelView(f,note,warning)
+}
+function closePanel(){
+ if(s.foe&&!s.foe.training&&document.getElementById('battlefield'))return retreat()
+ hide()
 }
 function retreat(){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();hide();window.realm.repaint()}
 function victory(f){
