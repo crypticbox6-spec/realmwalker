@@ -93,7 +93,7 @@ function draw(){
  $('giftBadge').hidden=s.welcome!=='waiting'
  $('questBadge').hidden=!classQuest()&&!quests.some(ready)
  const f=s.foe
- window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial)
+ window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial,f?.boss?f.id:null)
  $('encounter').hidden=!f
  $('encounter').innerHTML=f?'<span>'+f.name+' · Lv '+f.level+'</span>':''
 }
@@ -430,7 +430,7 @@ function nearbyPanel(){
   const access=inReach(o)||o.kind==='camp'?btn('Open','visitSite(siteList['+i+'])','buy'):''
   return row(o.kind==='camp'?29:o.kind==='rock'?28:o.kind==='tree'?23:boss?boss.icon:o.kind==='inn'?7:o.kind==='fish'?12:11,label,detail,'<span class="directions">'+actions+access+'</span>')
  }).join('')
- show('Nearby',setup+(list||'<p>Explore to discover shops, parks and water.</p>')+'<em>Turquoise trails follow mapped streets toward the destination. Use public paths and check crossings. A bearing alone shows direction.</em>',btn('Map guide','mapInfo()'),'Within the map area')
+ show('Nearby',(s.foe?btn(s.foe.name+' · Lv '+s.foe.level,'battle()'):'')+setup+(list||'<p>Explore to discover shops, parks and water.</p>')+'<em>Turquoise trails follow mapped streets toward the destination. Use public paths and check crossings. A bearing alone shows direction.</em>',btn('Map guide','mapInfo()'),'Within the map area')
 }
 function focusSite(i,track){
  const o=siteList[i]

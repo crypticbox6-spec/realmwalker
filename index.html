@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="20"><meta charset="utf-8">
+<html lang="en" data-release="21"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -82,7 +82,7 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 #coins{font:bold 12px Georgia;color:#ffd179}
 #place{top:calc(env(safe-area-inset-top) + max(76px,22cqw));font-size:14px}
 #nearby{position:absolute;left:10px;bottom:36%;font:bold 13px Georgia;border-radius:24px;padding:6px 10px}
-.waiting #nearby,.scouting #encounter{display:none}
+.waiting #nearby,.waiting #encounter{display:none}
 #encounter{position:absolute;left:50%;top:31%;transform:translateX(-50%);border-radius:30px;box-shadow:0 0 15px #e96a34,inset 0 0 0 2px #271005;white-space:nowrap;padding:3px 12px 3px 4px;font-weight:bold}
 #encounter .art{display:inline-block;vertical-align:middle;width:44px;margin-right:7px;border-radius:50%;border:1px solid #ffa067}
 #zoom{bottom:36%}
@@ -397,6 +397,8 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 .turntable #modelPreview:active{cursor:grabbing}
 .turntable button{flex:none;width:44px;height:44px;border-radius:50%;font:26px/1 Georgia;margin:0;padding:0;color:#ffdc80}
 .rotateHint{color:#efd099;margin:1px auto 12px}
+#encounter{visibility:hidden;transform:translate(-50%,-100%);min-height:30px;padding:4px 9px;font-size:13px;box-shadow:0 2px 6px #210c0588}
+#encounter:after{content:"";position:absolute;left:50%;top:100%;transform:translateX(-50%);border:5px solid transparent;border-top-color:#e1b276}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -413,6 +415,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=20"></script><script src="game.js?v=20"></script>
+<script src="map.js?v=21"></script><script src="game.js?v=21"></script>
 </html>
 
