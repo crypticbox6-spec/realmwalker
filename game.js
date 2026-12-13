@@ -488,6 +488,7 @@ const cycle=()=>Math.floor(Date.now()/period)
 function hash(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);h=Math.imul(h^(h>>>16),2246822507);return (h^(h>>>13))>>>0}
 const names=['Goblin','Wolf','Highwayman','Tavern','Dragon','Werewolf','Demon']
 function bossFor(id){
+ if(id==='test-inn')return null
  const slot=cycle(),seed=id+'/'+slot
  if(s.wins[id]===slot||hash(seed)%4!==0)return null
  const icon=8+hash(seed+'type')%3
@@ -499,7 +500,7 @@ function siteName(o){return o.kind==='camp'?'Your campfire': o.kind==='tree'?'An
 let siteList=[]
 function onSites(list,scouting){
  if(scouting||!validFix()||document.hidden)return
- const inn=list.find(o=>o.kind==='inn'&&inReach(o))
+ const inn=list.find(o=>o.kind==='inn'&&!o.test&&inReach(o))
  if(inn)recoverAt=inn
  if(!inn){if(!list.some(o=>o.id===arrival&&window.realm.range(o)<85))arrival='';return}
  if(list.some(o=>o.id===arrival&&window.realm.range(o)<85)||$('sheet').open||engaged())return
@@ -507,7 +508,7 @@ function onSites(list,scouting){
  visitSite(inn)
 }
 function nearbyPanel(){
- siteList=window.realm.sites().filter(o=>o.kind!=='camp').sort((a,b)=>window.realm.range(a)-window.realm.range(b)).slice(0,10)
+ siteList=window.realm.sites().filter(o=>o.kind!=='camp').sort((a,b)=>Number(!!b.test)-Number(!!a.test)||window.realm.range(a)-window.realm.range(b)).slice(0,10)
  if(currentCamp()&&lastFix)siteList.unshift(camp)
  const setup=currentCamp()&&lastFix?'':row(29,'Camping',s.bigLogs+' / 10 Big Logs',btn('Set up','campPanel()','buy'))
  const list=siteList.map((o,i)=>{
@@ -848,7 +849,7 @@ const cooldown=id=>Math.max(0,(s.claims[id]||0)-Date.now())
 const clockText=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 function hearth(){
  if(document.hidden||engaged())return false
- if(!campingHere()&&(!recoverAt||!inReach(recoverAt)||bossFor(recoverAt.id)))return false
+ if(!campingHere()&&(!recoverAt||(recoverAt.test&&(!$('sheet').open||!$('resting')||active!==recoverAt))||!inReach(recoverAt)||bossFor(recoverAt.id)))return false
  const hp=s.hp,mp=s.mana
  s.hp=Math.min(maxHP(),s.hp+Math.ceil(maxHP()/10))
  s.mana=Math.min(100,s.mana+10)
@@ -919,7 +920,7 @@ function beginKnock(){
  const o=active
  if(!inReach(o)||bossFor(o.id))return visitSite(o)
  knocks=0
- const src=imagery(o)
+ const src=o.test?null:imagery(o)
  show('Knock for loot',`<p id="resting"></p><button id="knock" onclick="tapTavern()" aria-label="Knock on the tavern"><img referrerpolicy="no-referrer" id="shopPhoto" onerror="fallbackPhoto(this)" src="${src?.url||'tavern.png'}" alt="Tavern location"><span id="percent">Tap to knock</span></button><div class="meter knockBar"><b id="fill" style="width:0%"></b></div><em id="photoSource">${src?'Aerial view · '+src.name:'Tavern artwork'}</em><label class="local">Use my storefront photo<input hidden type="file" accept="image/*" onchange="choosePhoto(this)"></label><button id="resetPhoto" hidden onclick="resetPhoto()">Remove photo</button><div id="drops"></div>`,btn('<span id="timer">Knock for loot</span>','beginKnock()','again')+btn('Inside','visitSite(active)',''),esc(o.label||'The Golden Stag'))
  updateInn()
  localPhoto(o.id).then(file=>{if(file&&active===o)setPhoto(file)}).catch(()=>{})
