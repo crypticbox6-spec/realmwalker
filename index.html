@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="32"><meta charset="utf-8">
+<html lang="en" data-release="34"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -418,6 +418,23 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 
 #sheet #workAction.bite{background:linear-gradient(#318954,#0f512d);border:2px solid #adff96;box-shadow:0 0 16px #52ff8799,inset 0 0 10px #79ed8555;color:#f2ffde}
 #sheet #workAction:disabled{opacity:.85}
+.learning main{background:linear-gradient(#1d120638,#180c0570 54%,#0f0b09ed),url(clearing.png) center/cover}
+.learning #place,.learning header,.learning #sheet #close,.learning #credit,.learning #home,.learning #nearby,.learning #encounter{display:none}
+.learning footer{bottom:var(--safeB);gap:26px}
+.learning nav button.guided{position:relative;overflow:visible;color:#ffef95;outline:2px solid #ffc75e;outline-offset:-2px;border-radius:12px;box-shadow:0 0 17px #ffcb5a77;background:#6f4119}
+.guided:before{content:"▼";position:absolute;left:50%;top:-26px;transform:translateX(-50%);font:22px Georgia;color:#ffdf75;text-shadow:0 2px 4px #251303;animation:guideBob .7s ease-in-out infinite alternate}
+@keyframes guideBob{to{transform:translate(-50%,5px)}}
+@media(prefers-reduced-motion:reduce){.guided:before{animation:none}}
+#coach{position:relative;text-align:center;background:linear-gradient(#382317fa,#190f0afc);border:1px solid #d1a668;padding:16px 20px;border-radius:14px;width:min(92%,405px);box-shadow:0 8px 20px #14090499;line-height:1.35}
+#coachTitle{display:block;color:#ffd77c;font-size:22px;margin-bottom:5px}
+#coachText{font-size:16px}
+.nameField{display:grid;text-align:left;gap:6px;margin:0 auto 10px;color:#f7cf87;font-weight:bold}
+.nameField input{font:18px Georgia;color:#ffedcb;background:#150f09;border:1px solid #bf9458;border-radius:8px;padding:12px;width:100%}
+#nameHelp{color:#ffba94;font-size:14px}
+#nameHelp:empty{display:none}
+#sheet .guideAction:not(:disabled){outline:2px solid #ffdc76;box-shadow:0 0 12px #ffc63885}
+#sheet .lessonGrid .slot:disabled{opacity:1;filter:none}
+@media(max-height:450px){#coach{padding:7px 14px}#coachTitle{font-size:17px;margin-bottom:1px}#coachText{font-size:14px}}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -428,7 +445,7 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 <button id="nearby" onclick="nearbyPanel()">✦ Nearby</button>
 <button id="encounter" hidden onclick="battle()"></button>
 <div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
-<footer>
+<footer><div id="coach" hidden role="status"><b id="coachTitle"></b><span id="coachText"></span></div>
 
 <nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
@@ -439,6 +456,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=32"></script><script src="game.js?v=32"></script>
+<script src="map.js?v=34"></script><script src="game.js?v=34"></script>
 </html>
 

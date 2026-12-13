@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id),key='realmwalker.road.1'
-const s={woodHelm:0,wizardHat:0,leatherHelm:0,rawFish:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
-try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{}
+const s={cooked:0,woodHelm:0,wizardHat:0,leatherHelm:0,rawFish:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+let existing
+try{existing=JSON.parse(localStorage.getItem(key));Object.assign(s,existing)}catch{}
+if(!existing)s.lesson='create'
 for(const k of ['melee','magic','range']){
  s.combat+=s[k]||0;delete s[k]
  if(s.guild===k)s.guild='combat'
@@ -98,7 +100,84 @@ function draw(){
  $('encounter').hidden=!f
  $('encounter').innerHTML=f?'<span>'+f.name+' · Lv '+f.level+'</span>':''
 }
-function hide(){harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
+const lessons={
+ bag:[0,'Backpack','See what you collected from the goblin, oak, pond and outcrop.'],
+ shop:[3,'Shop','Visit the Outfitter to see what gold can buy.'],
+ quests:[4,'Quests','Turn in your first three quests for gold and Combat XP.'],
+ weapon:[0,'Backpack','Find your new class weapon. Tap it, then choose Equip.'],
+ character:[2,'Character','Open Character, then Equipment to see what you are wearing.'],
+ supplies:[3,'Shop','Spend your quest gold on a helm and five cooked trout.']
+}
+const trainingQuests=[
+ ['First timber','Chop down an oak',23,100,25],
+ ['First catch','Reel in a trout',24,100,25],
+ ['First victory','Defeat the goblin',4,165,50]
+]
+function lessonStart(){
+ const name=$('playerName').value.trim().replace(/\s+/g,' ')
+ if(!name||name.length>20){$('nameHelp').textContent='Enter a name with 1–20 characters.';$('playerName').focus();return}
+ s.playerName=name;s.look={...draft};draft=null
+ s.lesson='fight';resumeLesson()
+}
+function resumeLesson(){
+ const stage=s.lesson,tip=lessons[stage]
+ if(!stage)return
+ document.documentElement.classList.add('learning')
+ if(stage==='create')return customize()
+ if(stage==='fight'){
+  if(!s.foe)spawn({icon:4,name:'Goblin',level:1,training:true})
+  return battle('Tap Attack to defeat the goblin.')
+ }
+ if(['tree','fish','rock'].includes(stage)){
+  active={id:'lesson-'+stage,kind:stage,training:true}
+  return zoomNode(active)
+ }
+ if(stage==='class')return journal()
+ if(stage==='complete')return graduation()
+ if(!tip)return
+ $('coach').hidden=false
+ $('coachTitle').textContent=tip[1]
+ $('coachText').textContent=tip[2]
+ document.querySelectorAll('footer nav button').forEach((b,i)=>{
+  b.disabled=i!==tip[0];b.classList.toggle('guided',i===tip[0])
+ })
+}
+function lessonNext(stage){
+ s.lesson=stage;draw();hide()
+}
+function lessonJournal(){
+ const n=s.trainingClaims||0
+ const rows=trainingQuests.map(([name,objective,icon,xp,g],i)=>row(icon,name,objective+'<br>+'+xp+' Combat XP · '+gold(g),i<n?'<span class="done">✓ Done</span>':btn('Claim','turnIn('+i+')','buy guideAction',i!==n))).join('')
+ const next=n===3?row(20,'Choose your class','Talk to Rowan to receive your weapon.',btn('Talk','meetRowan()','buy guideAction')):''
+ show('Quest journal',notice(n===3?'Combat 5 reached! Rowan is ready to train you.':'Claim each reward to reach Combat 5.')+next+rows,'','First steps · '+n+' / 3')
+}
+function turnIn(i){
+ if(s.lesson!=='quests'||i!==(s.trainingClaims||0)||!trainingQuests[i])return
+ const [,,,xp,g]=trainingQuests[i]
+ s.trainingClaims=i+1;s.combat+=xp;s.gold+=g
+ if(i===2)s.lesson='class'
+ draw();lessonJournal()
+}
+function lessonOutfitter(){
+ const preview=s.lesson==='shop'
+ const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!s.helm?'Buy the Warden helm for +2 defense. It will equip automatically.':'Buy five cooked trout for 50 gold. Each restores 20 HP.'
+ const helm=row(15,'Warden helm','+2 defense',s.helm?'<span class="done">Equipped</span>':btn('45 g',"buy('helm')",'buy guideAction',preview))
+ const food=row(12,'Cooked trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!s.helm))
+ show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','Outfitter · '+gold(s.gold))
+}
+function graduation(){
+ show('Ready for the road',art(12,'large')+'<p>Five cooked trout are in your backpack. Use one when you need health.</p><p>'+esc(s.playerName)+', check Quests for your next adventure. Gather supplies, fight monsters and earn XP to grow stronger.</p><em>Allow precise location to see nearby activities. Stay on public paths and stop before playing.</em>',btn('Explore the map','finishLessons()'),'Training complete · '+s.role)
+}
+function finishLessons(){
+ if(s.lesson!=='complete')return
+ s.lesson='';draw()
+ document.documentElement.classList.remove('learning')
+ $('coach').hidden=true
+ document.querySelectorAll('footer nav button').forEach(b=>{b.disabled=false;b.classList.remove('guided')})
+ hide();startGPS()
+}
+
+function hide(){harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
  harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
@@ -112,6 +191,7 @@ function show(title,body,actions='',tag='Realmwalker'){
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
+ cooked:[12,'Cooked trout',0],
  woodHelm:[33,'Wooden helm',0],wizardHat:[34,'Wizard hat',0],leatherHelm:[35,'Leather helm',0],rawFish:[12,'Raw fish',8],
  sword:[20,'Sword',0],staff:[22,'Staff',0],bow:[21,'Bow',0],
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
@@ -143,6 +223,7 @@ const quests=[
 function progress(k,n=1){s.tally[k]=(s.tally[k]||0)+n}
 const ready=q=>!s.rewarded[q[0]]&&(s.tally[q[0]]||0)>=q[4]
 function journal(msg=''){
+ if(['quests','class'].includes(s.lesson))return lessonJournal()
  const mentor=s.role||classQuest()?row(20,'Choose your class',s.role?'Training complete · '+s.role:'Speak to Rowan, the waving trailkeeper.',s.role?'<span class="done">✓ Done</span>':btn('Talk','meetRowan()','buy')):''
  const completed=Number(!!s.role)+quests.filter(q=>s.rewarded[q[0]]).length
  const sorted=quests.slice().sort((a,b)=>Number(ready(b))-Number(ready(a))||Number(!!s.rewarded[a[0]])-Number(!!s.rewarded[b[0]]))
@@ -189,20 +270,21 @@ function skillPanel(){
 let harvest=null
 function zoomNode(o){
  const rock=o.kind==='rock',fish=o.kind==='fish',skill=fish?'fishing':rock?'mining':'wood'
- if(!inReach(o)||!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
+ if(!inReach(o)||!o.training&&!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
  const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
  harvest={o,rock,fish,skill,hits:0,goal}
  if(fish&&retiredPool(o))return show('The fish have moved','<p>Check Nearby for another fishing spot.</p>',btn('Nearby','nearbyPanel()'))
- if(fish)harvest.stock=fishingStock(o)
+ if(fish)harvest.stock=o.training?{size:1,left:1}:fishingStock(o)
  const name=fish?'Fishing waters':rock?'Iron outcrop':'Ancient oak',action=fish?'Cast line':rock?'Mine':'Chop'
  const scene=window.realm.model?'<canvas id="arena" data-job="'+skill+'" width="540" height="720" onclick="workHit()" aria-label="'+name+'"></canvas>':'<button class="art fieldFallback" onclick="workHit()" aria-label="'+action+'">'+art(fish?12:rock?28:23,'large')+'</button>'
  const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':'0 / '+goal)+'</span></div>'
- const controls='<div class="commands"><div id="workNote" role="status" class="heroStats">'+(fish?'River trout':rock?'Iron ore':'Oak logs')+' · '+s[fish?'fish':rock?'ores':'logs']+' in backpack</div><button class="primary" id="workAction" onclick="workHit()">'+action+'</button>'+btn('Return to map','hide()','fieldExit')+'</div>'
+ const controls='<div class="commands"><div id="workNote" role="status" class="heroStats">'+(fish?'River trout':rock?'Iron ore':'Oak logs')+' · '+s[fish?'fish':rock?'ores':'logs']+' in backpack</div><button class="primary" id="workAction" onclick="workHit()">'+action+'</button>'+ (o.training?'':btn('Return to map','hide()','fieldExit'))+'</div>'
  const sheet=$('sheet')
  dismissRecovery();sheet.classList.remove('recap');sheet.classList.add('duel')
  $('content').innerHTML=scene+top+controls
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
+ if(o.training&&!fish)$('workNote').textContent=rock?'Tap Mine until the ore breaks.':'Tap Chop until the oak falls.'
  if(fish){
   const stock=harvest.stock
   fishingPhase(harvest,stock.left?'idle':'empty',stock.left?'Cast, then wait for green':'Restocks in '+clockText(stock.refill-Date.now()))
@@ -212,16 +294,17 @@ function workHit(){
  const h=harvest
  if(!h||h.busy||h.hits>=h.goal)return
  if(h.fish)return gather()
- if(!inReach(h.o)||h.o.kind!=='forest'&&!window.realm.accessible(h.o)){harvest=null;return show('Out of reach','<p>This resource is no longer available.</p>',btn('Close','hide()'))}
+ if(!inReach(h.o)||!h.o.training&&h.o.kind!=='forest'&&!window.realm.accessible(h.o)){harvest=null;return show('Out of reach','<p>This resource is no longer available.</p>',btn('Close','hide()'))}
  h.hits++
  const done=h.hits===h.goal
  playTool(h,done)
  const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs'
  let xp
  if(done){
-  if(h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
+  if(!h.o.training&&h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
   xp=gain(h.skill,h.rock?22:18)
   if(!h.rock)s.bigLogs++
+  if(h.o.training)s.lesson=h.rock?'bag':'fish'
   progress(h.rock?'ore':'timber');s[k]+=count;draw()
  }
  setTimeout(()=>{
@@ -233,7 +316,7 @@ function workHit(){
   if(h!==harvest||!$('sheet').open)return
   if(!done){h.busy=false;$('workAction').disabled=false;return}
   harvest=null
-  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn('Return to map','hide()'))
+  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Go fishing'):'Return to map','hide()'))
  },done?850:435)
 }
 function playTool(h,done=false){
@@ -251,7 +334,7 @@ function grantClassWeapon(){
  if(!k||s.welcome==='claimed')return ''
  s.welcome='claimed'
  s[k]=1
- if(!s.weapon)s.weapon=k
+ if(!s.weapon&&!s.lesson)s.weapon=k
  return k
 }
 function weaponSlots(){
@@ -260,15 +343,29 @@ function weaponSlots(){
 }
 function wearWeapon(k){
  if(!starters[k]||!s[k])return
+ if(s.lesson==='weapon'){
+  if(k!==classWeapons[s.role])return
+  s.weapon=k;return lessonNext('character')
+ }
  s.weapon=s.weapon===k?'':k
  draw();panel('equipment')
 }
 
 function panel(id,msg=''){
  page=id
+ if(id==='shop'&&['shop','supplies'].includes(s.lesson))return lessonOutfitter()
+ if(id==='equipment'&&s.lesson==='character'){
+  const k=s.weapon
+  return show('Equipment',model()+row(items[k][0],items[k][1],starters[k]+' · +3 attack','<span class="done">Equipped</span>')+'<p>Your head and chest slots are empty. Visit the Outfitter to buy armor and food.</p>',btn('Find the shop',"lessonNext('supplies')"),'Character · '+esc(s.playerName))
+ }
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
+  if(s.lesson==='bag'||s.lesson==='weapon'){
+   const weapon=s.lesson==='weapon',target=classWeapons[s.role]
+   const grid=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",k===target?'slot guideAction':'slot',k!==target)).join('')
+   return show('Backpack',notice(weapon?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',weapon?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
+  }
   show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
  }
  if(id==='skills')return skillPanel()
@@ -279,6 +376,7 @@ function panel(id,msg=''){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
   let body=''
   if(id==='shop'&&!s.role&&s.welcome!=='claimed')body='<em>At Combat 5, choose a class to receive its weapon for free.</em>'
+  if(id==='shop')body+=row(12,'Cooked trout × 5','Restores 20 HP each',btn('50 g',"buy('cooked')",'buy',s.gold<50))
   if(id==='shop')for(const [k,cost] of Object.entries(prices)){
    const [i,n]=items[k],owned=k!=='potions'&&s[k]
    body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold))
@@ -299,6 +397,14 @@ const guilds={camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters
 function gain(k,x){const xp=Math.round(x*(s.guild===k?1.25:1));s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
+ if(s.lesson&&(s.lesson!=='supplies'||k!==(s.helm?'cooked':'helm')))return
+ if(k==='cooked'){
+  if(s.gold<50)return
+  s.gold-=50;s.cooked+=5
+  if(s.lesson)return lessonNext('complete')
+  draw();return panel('shop','Five cooked trout added to your backpack.')
+ }
+ if(s.lesson==='supplies'&&k==='helm'&&!s.helm&&s.gold>=prices.helm)s.head=1
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
  s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
 }
@@ -347,7 +453,7 @@ function item(k){
  show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
 
-const restores={fish:20,bandages:20,potions:45,ether:40}
+const restores={cooked:20,fish:20,bandages:20,potions:45,ether:40}
 let recoveryRun=0
 function dismissRecovery(){
  recoveryRun++
@@ -434,15 +540,18 @@ const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','
 let draft=null
 function character(){
  draft=null
+ if(s.lesson==='character')return show('Character',model()+'<p>'+esc(s.playerName)+' · '+s.role+'</p><p>Tap Equipment to check your new weapon.</p>',btn('Equipment',"panel('equipment')",'primary guideAction'),'Combat '+combatLabel())
  const role=s.role||'Adventurer'
  const choice=s.role?btn('Change class','classes()',''):classQuest()?btn('Choose your class','meetRowan()'):'<p>Reach Combat 5 to choose your class.</p>'
- show('Character',model()+'<strong>'+role+' · Combat '+combatLabel()+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
+ show('Character',model()+'<strong>'+(s.playerName?esc(s.playerName)+' · ':'')+role+' · Combat '+combatLabel()+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
  '<div class="tabs">'+btn('Equipment',"panel('equipment')",'')+btn('Customize','customize()','')+btn('Guild hall',"panel('guild')",'')+'</div>','Road warden')
 }
 function customize(){
  draft={...s.look}
- show('Customize',model()+btn('Show full body','toggleFace(this)','focusLook')+'<div class="wardrobe">'+Object.entries(styleOptions).map(([k,values],i)=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+['Gender','Skin tone','Hair color','Hair style','Tunic','Beard'][i]+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+values.map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<label id="tintField"'+(draft.hair==='Custom'?'':' hidden')+'>Custom color<input type="color" oninput="dress(\'tint\',this.value)" value="'+(/^#[a-f0-9]{6}$/i.test(draft.tint)?draft.tint:'#49291b')+'"></label></div>',
- btn('Save look','saveLook()')+btn('Cancel','character()',''),'Preview · without armor')
+ const first=s.lesson==='create'
+ const name=first?'<label class="nameField">Adventurer name<input id="playerName" autocomplete="off" maxlength="20" placeholder="Choose a name" enterkeyhint="done" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()"><span id="nameHelp" role="alert"></span></label>':''
+ show('Customize',name+model()+btn('Show full body','toggleFace(this)','focusLook')+'<div class="wardrobe">'+Object.entries(styleOptions).map(([k,values],i)=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+['Gender','Skin tone','Hair color','Hair style','Tunic','Beard'][i]+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+values.map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')+'<label id="tintField"'+(draft.hair==='Custom'?'':' hidden')+'>Custom color<input type="color" oninput="dress(\'tint\',this.value)" value="'+(/^#[a-f0-9]{6}$/i.test(draft.tint)?draft.tint:'#49291b')+'"></label></div>',
+ first?btn('Begin training','lessonStart()'):btn('Save look','saveLook()')+btn('Cancel','character()',''),first?'Welcome to Realmwalker':'Preview · without armor')
 }
 function toggleFace(button){
  const canvas=$('modelPreview')
@@ -478,6 +587,7 @@ function chooseRole(role){
  if(!first){s.pastCombat+=s.combat;s.combat=0}
  s.role=role
  const reward=first&&grantClassWeapon()
+ if(s.lesson==='class')s.lesson='weapon'
  if(s.foe){s.foe.guard=false;s.foe.shots=0}
  draw()
  show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
@@ -500,7 +610,7 @@ function bossFor(id){
  return {name:names[icon-4],icon,level:25+hash(seed+'level')%76,slot,id,boss:true}
 }
 const validFix=()=>live()&&lastFix>0&&accuracyM<=25&&Date.now()-lastFix<90000
-const inReach=o=>validFix()&&window.realm.range(o)<=65
+const inReach=o=>o.training?o.kind===s.lesson:validFix()&&window.realm.range(o)<=65
 function siteName(o){return o.kind==='camp'?'Your campfire': o.kind==='tree'?'Ancient oak':o.kind==='rock'?'Iron outcrop': o.kind==='inn'?'The Golden Stag':o.kind==='fish'?'Fishing waters':'Enchanted forest'}
 let siteList=[]
 function onSites(list,scouting){
@@ -616,7 +726,8 @@ function gather(){
  }
  if(h.phase!=='bite')return
  h.stock.left--
- if(!h.stock.left){
+ if(h.o.training)s.lesson='rock'
+ else if(!h.stock.left){
   h.stock.refill=Date.now()+300000
   h.stock.point=window.realm.drainFishingSpot?.(h.o)
   wakePool(h.o.id,h.stock.refill)
@@ -790,7 +901,7 @@ function duelView(f,note,warning){
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
  const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'Choose your move')
- const actions=moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()','')+'</div>'
+ const actions=f.training?moves(f):moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()','')+'</div>'
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status='<div class="heroStats" id="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
  const lower='<div class="commands" id="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
@@ -823,13 +934,14 @@ function victory(f){
   loot.push(['gems',2],['ores',3])
  }
  for(const [k,n] of loot)s[k]+=n
+ if(f.training)s.lesson='tree'
  s.kills++;s.foe=null
  delayEnemy(!!(campingHere()&&camp.lure));draw();window.realm.repaint()
  const line=(label,n)=>'<div class="xpRow"><span>'+label+'</span><b>+'+n+' XP</b></div>'
  const summary='<details open><summary>Total '+(combat+bossing)+' XP</summary>'+line('Combat',base)+(f.boss?line('Bossing',100):'')+(bonus?line('Guild bonus',bonus):'')+'</details>'
  const figure=window.realm.model?'<canvas class="bossView defeated" width="420" height="420" data-kind="'+f.icon+'"></canvas>':art(f.icon,'large')
  const news=!before&&classQuest()?'<p class="unlocked">New quest · Choose your class</p>':''
- show(f.name+' defeated',figure+'<div class="spoils">'+summary+'<h3>Loot collected</h3><div class="prizes">'+dropMarkup(loot)+'</div>'+news+'</div>',btn('Continue','hide()'),'Victory · Level '+f.level)
+ show(f.name+' defeated',figure+'<div class="spoils">'+summary+'<h3>Loot collected</h3><div class="prizes">'+dropMarkup(loot)+'</div>'+news+'</div>',btn(f.training?'Chop your first tree':'Continue','hide()'),'Victory · Level '+f.level)
  $('sheet').classList.add('recap')
 }
 
@@ -1064,9 +1176,12 @@ setInterval(()=>{
  draw();window.realm?.repaint()
 },10000)
 
-grantClassWeapon()
+if(!s.lesson)grantClassWeapon()
 draw()
-startGPS()
+if(s.lesson){
+ $('sheet').addEventListener?.('cancel',e=>{if(s.lesson)e.preventDefault()})
+ resumeLesson()
+}else startGPS()
 
 // Always check the published HTML, even when an old Safari tab or bookmark supplied its own version.
 function watchRelease(){
