@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="16"><meta charset="utf-8">
+<html lang="en" data-release="19"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -378,6 +378,25 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
  border-radius:50%;background:#241206e8;border:1px solid #ac8152;color:#ffedc1;
  font:25px/1 Georgia;z-index:4
 }
+
+#giftBadge{position:absolute;top:-3px;right:3%;font-size:18px;line-height:23px;background:#a62f0d;color:#ffef83;border:1px solid #ffca63;border-radius:50%;width:25px;box-shadow:0 0 10px #f8b544}
+.boxSeal{margin:8px auto;width:60px;border-radius:13px;background:linear-gradient(90deg,#713514 44%,#e8b548 44% 56%,#713514 56%);border:3px double #f9c86c;color:#fff4b0;text-shadow:0 0 6px #522503;font:36px/46px Georgia;box-shadow:0 0 20px #e5ac343d}
+.welcomeLink{width:94%;margin:8px auto}
+.duel .foeStats .meter{position:relative;overflow:hidden;height:12px;background:#1c1011}
+#lostHP,#remainingHP{position:absolute;inset:0 auto 0 0;height:100%}
+#lostHP{background:linear-gradient(#fff5a4,#ffdc23 55%,#f4a20c);transition:width 510ms cubic-bezier(.28,.46,.44,1) 180ms}
+#splat{position:relative;grid-column:1;grid-row:2;z-index:2;pointer-events:none;justify-self:center;align-self:center;left:15%;top:-16%;padding:13px 14px;color:white;font:bold clamp(23px,6vw,34px)/1 Georgia;text-shadow:0 2px 2px #370300,-1px -1px 1px #370300;isolation:isolate;animation:hitNumber .76s ease-out both}
+#splat:before{content:"";position:absolute;inset:-5px -9px;z-index:-1;background:radial-gradient(ellipse,#fe5938 5%,#aa1a16 54%,#66120b 76%);clip-path:polygon(50% 0,62% 18%,87% 5%,82% 30%,100% 41%,86% 58%,96% 80%,68% 77%,56% 100%,40% 83%,14% 93%,18% 69%,0 57%,15% 42%,4% 17%,34% 23%)}
+@keyframes hitNumber{0%{transform:scale(.5)}18%{transform:scale(1.22) rotate(-5deg)}35%,72%{opacity:1;transform:scale(1) translateY(-6px)}100%{transform:translateY(-24px);opacity:0}}
+@media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){#splat{grid-row:1/3}}
+@media(prefers-reduced-motion:reduce){#splat{animation:none}#lostHP{transition:none}}
+
+
+.turntable{display:flex;align-items:center;justify-content:center;gap:3px}
+.turntable #modelPreview{min-width:0;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.turntable #modelPreview:active{cursor:grabbing}
+.turntable button{flex:none;width:44px;height:44px;border-radius:50%;font:26px/1 Georgia;margin:0;padding:0;color:#ffdc80}
+.rotateHint{color:#efd099;margin:1px auto 12px}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -390,10 +409,10 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 <div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
 <footer>
 
-<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
+<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span><b id="giftBadge" hidden>✦</b>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=16"></script><script src="game.js?v=16"></script>
+<script src="map.js?v=19"></script><script src="game.js?v=19"></script>
 </html>
 

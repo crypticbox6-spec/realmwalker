@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),key='realmwalker.road.1'
-const s={bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+const s={sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{}
 for(const k of ['melee','magic','range']){
  s.combat+=s[k]||0;delete s[k]
@@ -14,7 +14,7 @@ const live=()=>watch!==null
 const lvl=x=>Math.min(100,1+Math.floor(x/100))
 const level=()=>lvl(s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0))
 const maxHP=()=>100+(level()-1)*5
-window.wardenGear=()=>draft?{...draft,role:s.role}:{...s.look,role:s.role,head:s.head,body:s.body}
+window.wardenGear=()=>draft?{...draft,role:s.role}:{...s.look,role:s.role,head:s.head,body:s.body,weapon:s.weapon}
 const armor=()=>s.head*2+s.body*4
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -90,6 +90,7 @@ function draw(){
  $('coins').textContent=gold(s.gold)+' · '+s.mana+' MP';$('mp').style.width=s.mana+'%'
  if(s.foe?.boss&&s.foe.slot!==cycle())s.foe=null
  $('mentor').hidden=!classQuest()
+ $('giftBadge').hidden=s.welcome!=='waiting'
  $('questBadge').hidden=!classQuest()&&!quests.some(ready)
  const f=s.foe
  window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial)
@@ -103,11 +104,13 @@ function show(title,body,actions='',tag='Realmwalker'){
  sheet.classList.remove('duel','recap')
  $('sheetTag').textContent=tag
  $('content').innerHTML='<h2>'+title+'</h2>'+body+actions
+ if(body.includes('id="modelPreview"'))bindTurntable($('modelPreview'))
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
+ sword:[20,'Sword',0],staff:[22,'Staff',0],bow:[21,'Bow',0],
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
  potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
  bigLogs:[13,'Big Logs',0],helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
@@ -223,23 +226,53 @@ function workHit(e){
  },340)
 }
 
+const starters={sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
+function welcomeLink(){
+ return s.welcome==='waiting'?btn('Open welcome box','welcomeBox()','primary welcomeLink'):''
+}
+function welcomeBox(){
+ if(s.welcome!=='waiting')return
+ const choices=Object.entries(starters).map(([k,move])=>row(items[k][0],items[k][1],move+' · +3 attack',btn('Choose',"offerStarter('"+k+"')",'buy'))).join('')
+ show('Welcome box','<div class="boxSeal">✦</div><p>Choose one free weapon for your journey. All three work with every class.</p>'+choices+'<em>The Outfitter carries the other two.</em>',btn('Choose later','hide()',''),'A gift for new adventurers')
+}
+function offerStarter(k){
+ if(s.welcome!=='waiting'||!starters[k])return
+ show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack</p><p>This will claim your welcome box and equip the '+items[k][1].toLowerCase()+'.</p>',btn('Claim and equip',"claimStarter('"+k+"')")+btn('Back','welcomeBox()',''),'Welcome box')
+}
+function claimStarter(k){
+ if(s.welcome!=='waiting'||!Object.prototype.hasOwnProperty.call(starters,k))return
+ s.welcome='claimed';s[k]=1;s.weapon=k
+ draw()
+ panel('equipment',items[k][1]+' equipped. Your next attack uses '+starters[k].toLowerCase()+'.')
+}
+function weaponSlots(){
+ return welcomeLink()+Object.keys(starters).filter(k=>s[k]).map(k=>row(items[k][0],items[k][1],starters[k]+' · +3 attack',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')",'buy'))).join('')+
+ (!s.weapon?'<em>Unarmed · Find weapons at the Outfitter.</em>':'')
+}
+function wearWeapon(k){
+ if(!starters[k]||!s[k])return
+ s.weapon=s.weapon===k?'':k
+ draw();panel('equipment')
+}
+
 function panel(id,msg=''){
  page=id
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
-  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,16-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 16 stacks')
+  show('Backpack',notice(msg)+welcomeLink()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,20-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 20 stacks')
  }
  if(id==='skills')return skillPanel()
  if(id==='equipment'){
-  show('Equipment',notice(msg)+model()+gear('head','helm')+gear('body','armor'),btn('Armor shop',"panel('shop')")+btn('Character','character()',''),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
+  show('Equipment',notice(msg)+model()+weaponSlots()+gear('head','helm')+gear('body','armor'),btn('Outfitter',"panel('shop')")+btn('Character','character()',''),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
  }
  if(['shop','market','guild'].includes(id)){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
   let body=''
+  if(id==='shop')body=welcomeLink()
   if(id==='shop')for(const [k,cost] of Object.entries(prices)){
    const [i,n]=items[k],owned=k!=='potions'&&s[k]
-   body+=row(i,n,k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold))
+   body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold||!!starters[k]&&s.welcome==='waiting'))
   }
   if(id==='market'){
    body='<p>Sell supplies to the traveling merchant.</p>'
@@ -252,11 +285,12 @@ function panel(id,msg=''){
   show(id==='shop'?'Shop':id==='market'?'Marketplace':'Guild hall',tabs+notice(msg)+body,'',gold(s.gold)+' • Level '+level())
  }
 }
-const prices={helm:45,armor:100,potions:12}
+const prices={sword:25,staff:25,bow:25,helm:45,armor:100,potions:12}
 const guilds={camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
 function gain(k,x){const xp=Math.round(x*(s.guild===k?1.25:1));s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
+ if(starters[k]&&s.welcome==='waiting')return welcomeBox()
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
  s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
 }
@@ -271,6 +305,7 @@ function gear(slot,k){
 }
 function equip(k){if(!s[k])return;const slot=k==='helm'?'head':'body';s[slot]=s[slot]?0:1;draw();panel('equipment')}
 function item(k){
+ if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+btn('Back',"panel('bag')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=['fish','potions','bandages','ether'].includes(k),wear=k==='helm'||k==='armor'
  show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?k==='ether'?'Restores 40 MP':'Restores '+(k==='potions'?45:20)+' HP':wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
@@ -279,7 +314,37 @@ function consume(k){
  if(k==='ether'){if(s[k]&&s.mana<100){s[k]--;s.mana=Math.min(100,s.mana+40);draw()}}else if(s[k]&&s.hp<maxHP()){s[k]--;s.hp=Math.min(maxHP(),s.hp+(k==='potions'?45:20));draw()}
  panel('bag')
 }
-function model(){return window.realm?.model?'<canvas id="modelPreview" width="420" height="420"></canvas>':'<img src="hero.png" alt="Road warden">'}
+function bindTurntable(canvas){
+ if(!canvas)return
+ let id=null,x=0
+ const angle=()=>Number(canvas.dataset.yaw||0)
+ const rotate=value=>{
+  canvas.dataset.yaw=String(value%(Math.PI*2))
+  canvas.setAttribute('aria-label','Character preview · '+Math.round((value*180/Math.PI%360+360)%360)+' degrees')
+ }
+ canvas.onpointerdown=e=>{
+  if(id!==null)return
+  id=e.pointerId;x=e.clientX
+  try{canvas.setPointerCapture(id)}catch{}
+  rotate(angle())
+ }
+ canvas.onpointermove=e=>{
+  if(id!==e.pointerId)return
+  rotate(angle()+(e.clientX-x)*Math.PI*2/Math.max(1,canvas.clientWidth));x=e.clientX
+ }
+ canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===id)id=null}
+ canvas.onkeydown=e=>{
+  if(!['ArrowLeft','ArrowRight','Home'].includes(e.key))return
+  e.preventDefault()
+  rotate(e.key==='Home'?0:angle()+(e.key==='ArrowRight'?1:-1)*Math.PI/6)
+ }
+ canvas.turn=n=>rotate(n?angle()+n*Math.PI/4:0)
+}
+function model(){
+ if(!window.realm?.model)return '<img src="hero.png" alt="Road warden">'
+ return '<div class="turntable"><button aria-label="Turn left" onclick="$(\'modelPreview\').turn(-1)">‹</button><canvas id="modelPreview" tabindex="0" aria-label="Character preview" width="420" height="420"></canvas><button aria-label="Turn right" onclick="$(\'modelPreview\').turn(1)">›</button></div><em class="rotateHint">Drag to rotate · 360°</em>'
+}
+
 const paths={
  Warrior:[20,'Deflect 3 damage from each hit.','Strike','Shield slam',15,1.9],
  Mage:[22,'Restore 15 mana with each spark.','Spark','Starfall',25,2.6],
@@ -325,9 +390,9 @@ function chooseRole(role){
  show(role,art(paths[role][0],'large')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
 function moves(f){
- if(!s.role)return btn('Attack','fight(0)')
+ if(!s.role)return btn(starters[s.weapon]||'Attack','fight(0)')
  const [icon,,basic,special,mp]=paths[s.role]
- return '<div class="moves classMoves">'+btn(art(icon)+basic+(s.role==='Archer'?' · '+(f.shots%3||0)+'/3':''),'fight(0)','')+btn(art(icon)+special+' · '+mp+' MP','fight(3)','',s.mana<mp)+'</div>'
+ return '<div class="moves classMoves">'+btn(art(s.weapon?items[s.weapon][0]:icon)+(starters[s.weapon]||basic)+(s.role==='Archer'?' · '+(f.shots%3||0)+'/3':''),'fight(0)','')+btn(art(icon)+special+' · '+mp+' MP','fight(3)','',s.mana<mp)+'</div>'
 }
 
 const period=7200000
@@ -523,35 +588,57 @@ function walk(m){
  }
  draw()
 }
-const attackPower=f=>12+level()*2+lvl(s.combat)+(f.boss?lvl(s.bossing):0)
+const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+(f.boss?lvl(s.bossing):0)
 let duelId=0
+function damageFor(f,action){
+ const crit=s.role==='Archer'&&(f.shots||0)%3===2
+ return Math.min(f.hp,Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(crit?2:1)))
+}
+function enemyMeter(f){
+ const width=100*f.hp/f.max+'%'
+ return '<div class="meter"><span id="lostHP" style="width:'+width+'"></span><b id="remainingHP" style="width:'+width+'"></b></div>'
+}
+function impact(f,damage){
+ const left=f.hp-damage
+ $('remainingHP').style.width=100*left/f.max+'%'
+ $('lostHP').style.width=100*left/f.max+'%'
+ $('enemyHP').textContent=left+' / '+f.max+' HP'
+ const splat=$('splat')
+ splat.textContent='−'+damage;splat.hidden=false
+ if(!left)$('content').querySelector('.roundNote').textContent=f.name+' defeated!'
+}
 function playMove(action){
- const f=s.foe,view=$('arena')
+ const f=s.foe,view=$('arena')||$('enemyHP')
  if(!f||!view||view.dataset.motion)return
- if(!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches||action===2)return fight(action)
- const critical=s.role==='Archer'&&(f.shots||0)%3===2
- const power=Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(critical?2:1))
- const reply=action!==1&&f.hp>power
- view.dataset.motion=action===1?'brace':s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ if(action===2)return fight(action)
+ if(action===3&&(!s.role||s.mana<paths[s.role][4]))return
+ const reduced=!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+ const power=action===1?0:damageFor(f,action)
+ const reply=action!==1&&f.hp>power,down=action!==1&&!reply
+ view.dataset.motion=action===1?'brace':action===0&&s.weapon?s.weapon:s.role==='Mage'||s.role==='Archer'?'cast':'strike'
  view.dataset.at=performance.now()
  if(reply)view.dataset.reply='1'
+ if(down)view.dataset.down='1'
+ const activeRound=()=>s.foe===f&&$('sheet').open&&($('arena')||$('enemyHP'))===view
  for(const b of $('content').querySelectorAll('button'))b.disabled=true
+ if(power)setTimeout(()=>{if(activeRound())impact(f,power)},reduced?0:360)
  setTimeout(()=>{
-  if(s.foe===f&&$('sheet').open&&$('arena')===view)fight(action)
- },reply?640:360)
+  if(activeRound())fight(action,power)
+ },reduced?650:down?1390:reply?1130:510)
 }
+
 function duelView(f,note,warning){
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
  const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'Choose your move')
  const actions=moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+btn('Retreat','retreat()','')+'</div>'
- const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+bar(f.hp,f.max)+f.hp+' / '+f.max+' HP</div>'
+ const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status='<div class="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
  const lower='<div class="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
- $('content').innerHTML=scene+top+lower
+ $('content').innerHTML=scene+'<span id="splat" role="status" hidden></span>'+top+lower
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
 }
@@ -589,7 +676,7 @@ function victory(f){
  $('sheet').classList.add('recap')
 }
 
-function fight(action){
+function fight(action,rolled){
  const f=s.foe
  if(!f)return
  if(f.boss&&f.slot!==cycle())return battle()
@@ -604,9 +691,8 @@ function fight(action){
  if(special)s.mana-=role[4]
  else s.mana=Math.min(100,s.mana+(s.role==='Mage'?15:5))
  progress('duel')
+ const damageOut=rolled??damageFor(f,action)
  f.shots=(f.shots||0)+1
- const critical=s.role==='Archer'&&f.shots%3===0
- const damageOut=Math.round(attackPower(f)*(f.guard?2:1)*(special?role[5]:1)*(critical?2:1))
  f.hp-=damageOut;f.guard=false
  if(f.hp<=0)return victory(f)
  const damage=Math.max(1,Math.round((f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)))*(f.turn++%3===2?2:1)
@@ -822,8 +908,12 @@ setInterval(()=>{
  draw();window.realm?.repaint()
 },10000)
 
+if(!s.welcome)s.welcome=level()<5?'waiting':'ineligible'
 draw()
 startGPS()
+if(s.welcome==='waiting'&&!s.welcomeSeen&&!$('sheet').open){
+ s.welcomeSeen=true;draw();welcomeBox()
+}
 
 // Always check the published HTML, even when an old Safari tab or bookmark supplied its own version.
 function watchRelease(){
