@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="19"><meta charset="utf-8">
+<html lang="en" data-release="20"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -335,7 +335,7 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 @media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){
  .duel #content{grid-template-columns:52% 48%;grid-template-rows:minmax(0,1fr) auto;gap:4px 0}
  .duel #arena,.duel #content>.art{grid-column:1;grid-row:1/3}
- .duel .foeStats{grid-column:2;grid-row:1;width:min(calc(100% - 44px),330px);margin-right:auto;max-height:100%;overflow:auto}
+ .duel .foeStats{grid-column:1/-1;grid-row:1;align-self:start;justify-self:center;margin:0 auto}
  .duel .commands{grid-column:2;grid-row:2;width:min(100%,420px);align-self:end}
  .duel #close{right:calc(var(--safeR) + 2px)}
  .duel .foeStats small{display:none}
@@ -413,6 +413,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=19"></script><script src="game.js?v=19"></script>
+<script src="map.js?v=20"></script><script src="game.js?v=20"></script>
 </html>
 
