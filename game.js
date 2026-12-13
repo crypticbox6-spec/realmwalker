@@ -89,6 +89,7 @@ setInterval(refreshDay,10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
 
 function draw(){
+ if(s.lesson)mapHint()
  syncDay();drawSteps()
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
  document.documentElement.classList.toggle('waiting',!live()||!lastFix)
@@ -120,21 +121,51 @@ function lessonStart(){
  const name=$('playerName').value.trim().replace(/\s+/g,' ')
  if(!name||name.length>20){$('nameHelp').textContent='Enter a name with 1–20 characters.';$('playerName').focus();return}
  s.playerName=name;s.look={...draft};draft=null
- s.lesson='fight';resumeLesson()
+ s.lesson='fight';draw();hide()
+}
+const mapLessons={
+ fight:['Goblin','Tap the goblin to start your first battle.'],
+ fish:['Fishing spot','Tap the fish to cast your line.'],
+ tree:['Ancient oak','Tap the oak to chop your first tree.'],
+ rock:['Iron outcrop','Tap the iron outcrop to mine ore.']
+}
+window.trainingStage=()=>s.lesson||''
+function mapHint(){
+ const lesson=mapLessons[s.lesson]
+ if(!lesson)return
+ const ready=live()&&lastFix>0
+ $('coachTitle').textContent=ready?lesson[0]:'Finding your location'
+ $('coachText').textContent=ready?lesson[1]+' No walking needed.':'Allow precise location to start training on your map.'
+ $('retryTraining').hidden=ready
+ if(!ready)$('lessonPin').hidden=true
+}
+function retryTraining(){
+ if(!mapLessons[s.lesson])return
+ stopGPS();startGPS(true);mapHint()
+}
+function trainAt(kind){
+ if(kind!==s.lesson||!mapLessons[kind]||!live()||!lastFix||$('sheet').open)return
+ if(kind==='fight')return battle('Tap Attack to defeat the goblin.')
+ visitSite({id:'lesson-'+kind,kind,training:true})
 }
 function resumeLesson(){
  const stage=s.lesson,tip=lessons[stage]
  if(!stage)return
+ const outdoor=!!mapLessons[stage]
  document.documentElement.classList.add('learning')
+ document.documentElement.classList.toggle('fieldLesson',outdoor)
+ $('lessonPin').hidden=true
+ $('retryTraining').hidden=true
  if(stage==='create')return customize()
- if(stage==='fight'){
-  if(!s.foe)spawn({icon:4,name:'Goblin',level:1,training:true})
-  return battle('Tap Attack to defeat the goblin.')
+ if(outdoor){
+  if(stage==='fight'&&!s.foe)spawn({icon:4,name:'Goblin',level:1,training:true})
+  $('coach').hidden=false
+  if(!live())startGPS(true)
+  mapHint()
+  window.realm.repaint()
+  return
  }
- if(['tree','fish','rock'].includes(stage)){
-  active={id:'lesson-'+stage,kind:stage,training:true}
-  return zoomNode(active)
- }
+ window.realm.repaint()
  if(stage==='class')return journal()
  if(stage==='complete')return graduation()
  if(!tip)return
@@ -169,7 +200,7 @@ function lessonOutfitter(){
  show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','Outfitter · '+gold(s.gold))
 }
 function graduation(){
- show('Ready for the road',art(12,'large')+'<p>Five cooked trout are in your backpack. Use one when you need health.</p><p>'+esc(s.playerName)+', check Quests for your next adventure. Gather supplies, fight monsters and earn XP to grow stronger.</p><em>Allow precise location to see nearby activities. Stay on public paths and stop before playing.</em>',btn('Explore the map','finishLessons()'),'Training complete · '+s.role)
+ show('Ready for the road',art(12,'large')+'<p>Five cooked trout are in your backpack. Use one when you need health.</p><p>'+esc(s.playerName)+', check Quests for your next adventure. Gather supplies, fight monsters and earn XP to grow stronger.</p><em>Stay on public paths and stop before playing.</em>',btn('Explore the map','finishLessons()'),'Training complete · '+s.role)
 }
 function finishLessons(){
  if(s.lesson!=='complete')return
@@ -177,7 +208,7 @@ function finishLessons(){
  document.documentElement.classList.remove('learning')
  $('coach').hidden=true
  document.querySelectorAll('footer nav button').forEach(b=>{b.disabled=false;b.classList.remove('guided')})
- hide();startGPS()
+ hide();startGPS();window.realm.repaint()
 }
 
 function hide(){harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
@@ -307,20 +338,20 @@ function workHit(){
   if(!h.o.training&&h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
   xp=gain(h.skill,h.rock?22:18)
   if(!h.rock)s.bigLogs++
-  if(h.o.training)s.lesson=h.rock?'bag':'fish'
+  if(h.o.training)s.lesson=h.rock?'bag':s.tally.angler?'rock':'fish'
   progress(h.rock?'ore':'timber');s[k]+=count;draw()
  }
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
   $('workCount').textContent=h.hits+' / '+h.goal
   $('workBar').style.width=100*h.hits/h.goal+'%'
- },225)
+ },h.rock?405:225)
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
   if(!done){h.busy=false;$('workAction').disabled=false;return}
   harvest=null
-  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Go fishing'):'Return to map','hide()'))
- },done?850:435)
+  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
+ },h.rock?(done?990:720):(done?850:435))
 }
 function playTool(h,done=false){
  h.busy=true;$('workAction').disabled=true
@@ -665,6 +696,7 @@ const inReach=o=>o.training?o.kind===s.lesson:validFix()&&window.realm.range(o)<
 function siteName(o){return o.kind==='camp'?'Your campfire': o.kind==='tree'?'Ancient oak':o.kind==='rock'?'Iron outcrop': o.kind==='inn'?'The Golden Stag':o.kind==='fish'?'Fishing waters':'Enchanted forest'}
 let siteList=[]
 function onSites(list,scouting){
+ if(s.lesson)return
  if(scouting||!validFix()||document.hidden)return
  const inn=list.find(o=>o.kind==='inn'&&!o.test&&inReach(o))
  if(inn)recoverAt=inn
@@ -777,7 +809,7 @@ function gather(){
  }
  if(h.phase!=='bite')return
  h.stock.left--
- if(h.o.training)s.lesson='rock'
+ if(h.o.training)s.lesson=s.tally.timber?'rock':'tree'
  else if(!h.stock.left){
   h.stock.refill=Date.now()+300000
   h.stock.point=window.realm.drainFishingSpot?.(h.o)
@@ -865,6 +897,7 @@ function delayEnemy(lure){
  nextEnemy=Date.now()+Math.floor(lure?10000+Math.random()*9001:35000+Math.random()*20001)
 }
 function checkEncounters(){
+ if(s.lesson)return
  currentCamp()
  if(!live()||!lastFix||document.hidden){nextEnemy=0;return}
  if(engaged())return
@@ -887,6 +920,7 @@ function spawn(f){
  s.foe={...f,hp,max:hp,guard:false,turn:0};draw()
 }
 function walk(m){
+ if(s.lesson)return
  addSteps(m)
  progress('trail',m)
  s.wildDistance+=m
@@ -985,14 +1019,14 @@ function victory(f){
   loot.push(['gems',2],['ores',3])
  }
  for(const [k,n] of loot)s[k]+=n
- if(f.training)s.lesson='tree'
+ if(f.training)s.lesson='fish'
  s.kills++;s.foe=null
  delayEnemy(!!(campingHere()&&camp.lure));draw();window.realm.repaint()
  const line=(label,n)=>'<div class="xpRow"><span>'+label+'</span><b>+'+n+' XP</b></div>'
  const summary='<details open><summary>Total '+(combat+bossing)+' XP</summary>'+line('Combat',base)+(f.boss?line('Bossing',100):'')+(bonus?line('Guild bonus',bonus):'')+'</details>'
  const figure=window.realm.model?'<canvas class="bossView defeated" width="420" height="420" data-kind="'+f.icon+'"></canvas>':art(f.icon,'large')
  const news=!before&&classQuest()?'<p class="unlocked">New quest · Choose your class</p>':''
- show(f.name+' defeated',figure+'<div class="spoils">'+summary+'<h3>Loot collected</h3><div class="prizes">'+dropMarkup(loot)+'</div>'+news+'</div>',btn(f.training?'Chop your first tree':'Continue','hide()'),'Victory · Level '+f.level)
+ show(f.name+' defeated',figure+'<div class="spoils">'+summary+'<h3>Loot collected</h3><div class="prizes">'+dropMarkup(loot)+'</div>'+news+'</div>',btn(f.training?'Find the fishing spot':'Continue','hide()'),'Victory · Level '+f.level)
  $('sheet').classList.add('recap')
 }
 
@@ -1051,6 +1085,7 @@ function gpsFix({coords:c,timestamp:t}){
 }
 function startGPS(resume=false){
  if(live())return
+ if(s.lesson&&(!window.isSecureContext||!navigator.geolocation))return mapHint()
  if(!window.isSecureContext||!navigator.geolocation)return show('GPS unavailable','<p>Open this game in Safari over HTTPS with location services enabled.</p>',btn('Close','hide()'))
  if(!resume)hide();statusText='Finding'
  const current=++session
@@ -1060,7 +1095,8 @@ function startGPS(resume=false){
   if(err.code!==1){
    statusText='Searching';anchor=null;lastFix=0;window.realm?.clear('Looking for GPS…');draw();return
   }
-  stopGPS();show('Allow location','<p>Enable location for this site in Safari and switch on Precise Location. The game needs a real position to show your street.</p>',btn('Retry GPS','startGPS()'))
+  stopGPS();if(s.lesson)return mapHint()
+  show('Allow location','<p>Enable location for this site in Safari and switch on Precise Location. The game needs a real position to show your street.</p>',btn('Retry GPS','startGPS()'))
  },{enableHighAccuracy:true,maximumAge:0,timeout:25000})
  draw()
 }

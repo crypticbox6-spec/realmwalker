@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="38"><meta charset="utf-8">
+<html lang="en" data-release="39"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -549,17 +549,32 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 .duel .roundNote{color:#fff0bf;text-shadow:0 1px 4px #040807}
 @media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){.duel .commands{background:#0d1c24bf;border-radius:19px}}
 @media(max-width:360px){.row{gap:6px}.row .directions button{padding-inline:5px}.row .buy{min-width:0}.wardrobe.dyeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.learning #zoom,.learning #mentor,.fieldLesson footer nav{display:none}
+.learning #world{pointer-events:none}
+.fieldLesson #world{pointer-events:auto}
+.learning.fieldLesson #credit{display:block}
+.fieldLesson footer{bottom:calc(var(--safeB) + 32px)}
+.fieldLesson #coach{padding:11px 15px;box-shadow:0 5px 20px #05131c77;background:#10212bf2;border-color:#f4ce8e99}
+.fieldLesson #coachTitle{font:600 20px Georgia;color:#ffe1a2}
+.fieldLesson #coachText{font-size:14px}
+#retryTraining{display:block;margin:8px auto 0;pointer-events:auto}
+#retryTraining[hidden],#lessonPin[hidden],html:not(.fieldLesson) #lessonPin{display:none}
+#lessonPin{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;z-index:2;border:2px solid #ffe497;border-radius:50%;background:transparent;padding:0;box-shadow:0 0 0 3px #48310c65,0 0 15px #ffd864aa;animation:lessonPulse 1.25s ease-in-out infinite}
+#lessonPin:before{content:'▼';position:absolute;top:-26px;left:50%;transform:translateX(-50%);font-size:20px;color:#ffe486;text-shadow:0 1px 4px #281302}
+@keyframes lessonPulse{50%{box-shadow:0 0 0 8px #fff0ac4f,0 0 24px #ffcb54}}
+@media(prefers-reduced-motion:reduce){#lessonPin{animation:none}}
+@media(max-height:460px){.fieldLesson footer{bottom:calc(var(--safeB) + 19px)}.fieldLesson #coach{padding:7px 10px}.fieldLesson #coachTitle{font-size:16px}.fieldLesson #coachText{font-size:12px}}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
 <button id="steps" onclick="dailyPanel()"><span id="stepText"></span><span id="boxCount"></span><span id="stepTrack"><b id="stepFill"></b></span></button></div><button id="compass" aria-label="Point north" onclick="realm.rotate(0)"><span id="needle"><b>N</b><b>E</b><b>S</b><b>W</b></span></button></header>
 <canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Finding GPS…</button><div id="zoom"><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
-<div id="creatures"></div><div id="player"><canvas id="figure" aria-label="Traveler"></canvas><button id="mentor" aria-label="Speak to Rowan about choosing your class" hidden onclick="meetRowan()"><b>!</b><canvas id="mentorMap" width="256" height="256"></canvas></button></div><button id="home" hidden onclick="realm.cameraMode('follow')">◎ Return to me</button>
+<button id="lessonPin" hidden onclick="trainAt(this.dataset.stage)"></button><div id="creatures"></div><div id="player"><canvas id="figure" aria-label="Traveler"></canvas><button id="mentor" aria-label="Speak to Rowan about choosing your class" hidden onclick="meetRowan()"><b>!</b><canvas id="mentorMap" width="256" height="256"></canvas></button></div><button id="home" hidden onclick="realm.cameraMode('follow')">◎ Return to me</button>
 <div id="trail" hidden><button onclick="openTrail()"><span id="arrow">↑</span><span><b id="trailTitle"></b><em id="trailNote"></em></span></button><button onclick="realm.stopTrack()" aria-label="Stop tracking">×</button></div>
 <button id="nearby" onclick="nearbyPanel()">✦ Nearby</button>
 <button id="encounter" hidden onclick="battle()"></button>
 <div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
-<footer><div id="coach" hidden role="status"><b id="coachTitle"></b><span id="coachText"></span></div>
+<footer><div id="coach" hidden role="status"><b id="coachTitle"></b><span id="coachText"></span><button hidden id="retryTraining" onclick="retryTraining()">Retry GPS</button></div>
 
 <nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
@@ -570,6 +585,6 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=38"></script><script src="game.js?v=38"></script>
+<script src="map.js?v=39"></script><script src="game.js?v=39"></script>
 </html>
 
