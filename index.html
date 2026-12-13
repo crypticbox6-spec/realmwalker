@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171109">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Realmwalker · The King's Road</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#14110b;color:#fff2ce;font:16px Georgia,serif;overflow:hidden}
+body:before{content:"";position:fixed;inset:-40px;background:center/cover url(road.png);filter:blur(28px) brightness(.32)}
+main{height:100vh;height:100dvh;width:min(100vw,60vh);width:min(100vw,60dvh);margin:auto;position:relative;overflow:hidden;background:linear-gradient(#10080088,transparent 17%,transparent 65%,#0e0804ea 94%),url(road.png) center/100% 100%;box-shadow:0 0 70px #000;container-type:inline-size}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid #dbb570;background:linear-gradient(#45311d,#140d08);box-shadow:0 2px 6px #0009,inset 0 0 0 2px #1a0e08;border-radius:6px;min-height:44px;padding:8px 14px;touch-action:manipulation;text-shadow:0 1px 3px black}
+button:hover{filter:brightness(1.2)}button:active{filter:brightness(1.45)}
+header,footer{position:absolute;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:3%;z-index:3}
+header{top:env(safe-area-inset-top)}
+i{display:block;border-radius:50%;width:14cqw;aspect-ratio:1;background:url(hud.png);background-size:650% auto;border:2px solid #e5c480;box-shadow:0 0 0 2px #271605,0 3px 8px #000}
+#profile{padding:0 14px 0 0;display:flex;align-items:center;gap:10px;border-radius:40px 7px 7px 40px;text-align:left}
+#profile i{background-position:2% 1%}
+meter,progress{display:block;width:100%;accent-color:#ebbe62;height:10px;margin:5px 0}
+#health{display:block;background:#190d09;width:26cqw;height:9px;border:1px solid #b98453;margin-top:4px}
+#health b{display:block;background:linear-gradient(#fe7856,#9f0d08);height:100%}
+#gps{border-radius:25px;font: bold 12px system-ui}
+#gps.on{background:#184434}
+svg{width:100%;height:100%;position:absolute;pointer-events:none}
+path{fill:none;stroke:#ffe299;stroke-width:5;stroke-dasharray:1 23;stroke-linecap:round;filter:drop-shadow(0 0 4px #ff9100)}
+#player{position:absolute;transform:translate(-50%,-100%);pointer-events:none;transition:all .65s ease}
+#player:before{content:"";width:150%;height:36%;border:2px solid #a6ffff;position:absolute;left:-25%;bottom:-8%;border-radius:50%;box-shadow:0 0 9px cyan,inset 0 0 8px #7ffcff;background:#67faff24}
+#player img,#beast{width:100%;filter:drop-shadow(-5px 7px 4px #20130499)}
+#beast{position:absolute;right:2%;top:41%;width:25%;cursor:pointer}
+.pin{position:absolute;transform:translateX(-50%);font-weight:bold;font-size:clamp(13px,3.6cqw,18px);padding:6px 10px;min-height:36px;white-space:nowrap;border-radius:18px;z-index:2}
+.pin:after{content:"";position:absolute;left:calc(50% - 6px);bottom:-7px;border-top:7px solid #ffd27c;border-inline:6px solid transparent}
+.ready{box-shadow:0 0 14px #ffbc2b,inset 0 0 0 2px #29190b;color:#ffe594}
+#oak{left:18%;top:31%}#wolf{left:82%;top:35%}#keep{left:69%;top:13%}
+footer{bottom:env(safe-area-inset-bottom);flex-direction:column;padding-bottom:2%;gap:1.1vh}
+#task{font-size:clamp(15px,4.3cqw,22px);border:0;background:linear-gradient(90deg,transparent,#160e06ea 15% 85%,transparent);box-shadow:none;width:100%;padding:6px}
+small{font:600 11px system-ui;letter-spacing:2px;text-transform:uppercase;display:block;color:#efc578;margin-bottom:4px}
+nav{display:flex;align-items:center;justify-content:space-evenly;width:100%}
+nav button.icon{background:none;box-shadow:none;border:0;padding:0;font-size:14px}
+nav i{margin:0 auto 3px;background-position:24.5% 97.1%}
+#skills i{background-position:75% 97.1%}
+.primary{background:linear-gradient(#954020,#541c0d);border:2px solid #edc780;font-weight:bold;min-height:49px}
+#step{width:49%;font-size:clamp(15px,4.5cqw,22px)}
+dialog{background:linear-gradient(135deg,#382717,#16100b 70%);border:1px solid #e2bd7b;box-shadow:inset 0 0 0 4px #160f09,0 12px 45px #000;border-radius:9px;width:min(92%,390px);color:inherit;text-align:center;padding:28px 21px;max-height:88dvh}
+dialog::backdrop{background:#0e090567;backdrop-filter:blur(3px)}
+h2{font-weight:normal;font-size:28px;color:#ffdf9a;margin:12px 0}
+p{line-height:1.45;margin:14px 0}dialog button{margin:4px}
+#close{position:absolute;right:3px;top:2px;font-size:24px;background:none;border:none;box-shadow:none}
+dialog img{width:60%}
+#saveWarning{position:absolute;top:22%;background:#30180b;text-align:center;width:100%}
+</style>
+<main>
+<header><button id="profile" onclick="panel('skills')"><i></i><span><span id="level"></span><span id="health"><b id="hp"></b></span></span></button><button id="gps" onclick="panel('gps')">Use GPS</button></header>
+<svg viewBox="0 0 940 1672" preserveAspectRatio="none"><path id="road" d="M465 1100 L510 964 L463 828 L480 730 L520 652 L403 560 L457 493 L555 418 L654 306"/></svg>
+<div id="player"><img src="hero.png" alt="Traveler"></div>
+<img id="beast" src="wolf.png" alt="Wolf" onclick="panel('wolf')">
+<button class="pin" id="oak" onclick="panel('oak')"></button>
+<button class="pin" id="wolf" onclick="panel('wolf')"></button>
+<button class="pin" id="keep" onclick="panel('keep')"></button>
+<div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
+<footer><button id="task" onclick="panel('keep')"></button>
+<nav><button class="icon" onclick="panel('bag')"><i></i>Pack</button><button class="primary" id="step" onclick="step()"></button><button class="icon" id="skills" onclick="panel('skills')"><i></i>Skills</button></nav></footer>
+</main>
+<dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><div id="content"></div></dialog>
+<script src="game.js"></script>
+</html>
