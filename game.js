@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id),key='realmwalker.road.1'
-const s={sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+const s={woodHelm:0,wizardHat:0,leatherHelm:0,rawFish:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
 try{Object.assign(s,JSON.parse(localStorage.getItem(key)))}catch{}
 for(const k of ['melee','magic','range']){
  s.combat+=s[k]||0;delete s[k]
@@ -17,10 +17,10 @@ const lvl=x=>Math.min(100,1+Math.floor(x/100))
 const level=()=>lvl(s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0))
 const maxHP=()=>100+(level()-1)*5
 window.wardenGear=()=>draft?{...draft,role:s.role}:{...s.look,role:s.role,head:s.head,body:s.body,weapon:s.weapon}
-const armor=()=>s.head*2+s.body*4
+const armor=()=>(s.head===1?2:0)+s.body*4
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const art=(i,cls='')=>i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
+const art=(i,cls='')=>i>=33?'<span class="art headArt '+cls+'" style="background-position:'+(i-33)*50+'% 50%"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
@@ -112,6 +112,7 @@ function show(title,body,actions='',tag='Realmwalker'){
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
+ woodHelm:[33,'Wooden helm',0],wizardHat:[34,'Wizard hat',0],leatherHelm:[35,'Leather helm',0],rawFish:[12,'Raw fish',8],
  sword:[20,'Sword',0],staff:[22,'Staff',0],bow:[21,'Bow',0],
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
  potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
@@ -183,7 +184,7 @@ function skillInfo(index){
  show(n,art(i,'large')+bar(lvl(s[k])===100?100:s[k]%100,100)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
 }
 function skillPanel(){
- show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+lvl(s[k])+'</span>'+bar(lvl(s[k])===100?100:s[k]%100,100)+'<em>'+s[k]+' XP</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
+ show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+bar(lvl(s[k])===100?100:s[k]%100,100)+'<em>'+s[k]+' XP</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
 }
 let harvest=null
 function toolSVG(rock){
@@ -262,11 +263,11 @@ function panel(id,msg=''){
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
-  show('Backpack',notice(msg)+welcomeLink()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,20-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 20 stacks')
+  show('Backpack',notice(msg)+welcomeLink()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
  }
  if(id==='skills')return skillPanel()
  if(id==='equipment'){
-  show('Equipment',notice(msg)+model()+weaponSlots()+gear('head','helm')+gear('body','armor'),btn('Outfitter',"panel('shop')")+btn('Character','character()',''),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
+  show('Equipment',notice(msg)+model()+weaponSlots()+headSlots()+gear('body','armor'),btn('Outfitter',"panel('shop')")+btn('Character','character()',''),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
  }
  if(['shop','market','guild'].includes(id)){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
@@ -305,8 +306,36 @@ function gear(slot,k){
  const [i,n]=items[k]
  return row(i,slot==='head'?'Head':'Chest',s[slot]?n:'Empty slot',btn(s[slot]?'Remove':s[k]?'Equip':'Shop',s[k]?"equip('"+k+"')":"panel('shop')",'buy'))
 }
-function equip(k){if(!s[k])return;const slot=k==='helm'?'head':'body';s[slot]=s[slot]?0:1;draw();panel('equipment')}
+const goblinHats=['woodHelm','wizardHat','leatherHelm']
+const combatBonus=()=>goblinHats.includes(s.head)?5:0
+const combatLabel=()=>lvl(s.combat)+(combatBonus()?' +5':'')
+function goblinLoot(random=Math.random){
+ const loot=[['gold',1+Math.floor(random()*10)],['bones',1]]
+ if(random()<.20)loot.push(['rawFish',1])
+ for(const k of goblinHats)if(random()<.1)loot.push([k,1])
+ return loot
+}
+function headSlots(){
+ const choices=['helm',...goblinHats].filter(k=>s[k])
+ if(!choices.length)return gear('head','helm')
+ return choices.map(k=>{
+  const on=s.head===(k==='helm'?1:k)
+  return row(items[k][0],items[k][1],(on?'Equipped':'Head')+' · '+(k==='helm'?'+2 defense':'+5 Combat'),btn(on?'Remove':'Equip',"equip('"+k+"')",'buy'))
+ }).join('')
+}
+function equip(k){
+ if(!s[k])return
+ if(k==='armor')s.body=s.body?0:1
+ else if(k==='helm'||goblinHats.includes(k)){
+  const id=k==='helm'?1:k
+  s.head=s.head===id?0:id
+ }else return
+ draw();panel('equipment')
+}
+
 function item(k){
+ if(goblinHats.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>'+lootNotes[k]+'</p>',btn(s.head===k?'Remove':'Equip',"equip('"+k+"')")+btn('Back',"panel('bag')",''))
+
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+btn('Back',"panel('bag')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=['fish','potions','bandages','ether'].includes(k),wear=k==='helm'||k==='armor'
@@ -360,7 +389,7 @@ function character(){
  draft=null
  const role=s.role||'Adventurer'
  const choice=s.role?btn('Change class','classes()',''):classQuest()?btn('Choose your class','meetRowan()'):'<p>Reach Combat 5 to choose your class.</p>'
- show('Character',model()+'<strong>'+role+' · Combat '+lvl(s.combat)+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
+ show('Character',model()+'<strong>'+role+' · Combat '+combatLabel()+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
  '<div class="tabs">'+btn('Equipment',"panel('equipment')",'')+btn('Customize','customize()','')+btn('Guild hall',"panel('guild')",'')+'</div>','Road warden')
 }
 function customize(){
@@ -604,7 +633,7 @@ function walk(m){
  }
  draw()
 }
-const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+(f.boss?lvl(s.bossing):0)
+const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+combatBonus()+(f.boss?lvl(s.bossing):0)
 let duelId=0
 function damageFor(f,action){
  const crit=s.role==='Archer'&&(f.shots||0)%3===2
@@ -673,9 +702,8 @@ function victory(f){
  const combat=gain('combat',base),bossing=f.boss?gain('bossing',100):0
  const bonus=combat-base+bossing-(f.boss?100:0)
  const reward=f.boss?100+f.level*3:8+f.level*2
- const loot=[['gold',reward]]
+ const loot=f.icon===4?goblinLoot():[['gold',reward]]
  if(f.icon===5)loot.push(['bones',1],['pelts',1],['meat',1])
- if(f.icon===4)loot.push(['bones',1])
  if(f.icon===6)loot.push(['bandages',1])
  if(f.boss){
   progress('boss');s.wins[f.id]=cycle()
@@ -874,6 +902,8 @@ function rollLoot(id){
  draw();return loot
 }
 const lootNotes={
+ rawFish:'An uncommon Goblin drop. Sell it at the marketplace for gold.',
+ ...Object.fromEntries(goblinHats.map(k=>[k,'+5 Combat while equipped. All classes can wear this. Replaces your current headgear.'])),
  gold:'Spend gold at the Outfitter on armor and healing draughts.',
  bones:'Animal bones collected after battle. Sell them at the marketplace for gold.',
  pelts:'Thick wolf hide. Craft one pelt into a bandage, or combine two pelts with six iron ore to make Warden plate.',

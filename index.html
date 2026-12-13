@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="23"><meta charset="utf-8">
+<html lang="en" data-release="24"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -403,6 +403,10 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 .focusLook{font-size:14px;min-height:40px;padding:5px 14px}
 #tintField[hidden]{display:none}
 #tintField input{display:block;margin-top:5px;width:100%;height:42px;padding:3px;background:#29190f;border:1px solid #bb9156;border-radius:6px}
+.art.headArt{background-image:url(headgear.svg);background-size:300% 100%}
+.prizes{flex-wrap:wrap}
+.prizes>div{min-width:21%}
+.prizes .art{max-width:100%}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -419,6 +423,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><small id="sheetTag"></small><div id="content"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=23"></script><script src="game.js?v=23"></script>
+<script src="map.js?v=24"></script><script src="game.js?v=24"></script>
 </html>
 
