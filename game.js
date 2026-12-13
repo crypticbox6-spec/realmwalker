@@ -17,7 +17,67 @@ const art=(i,cls='')=>i>=20?'<span class="art skillArt '+cls+'" style="backgroun
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
+// Compare calendar dates, independent of the length of a local day.
+function localDay(){
+ const d=new Date(Date.now())
+ return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000
+}
+function syncDay(){
+ const today=localDay(),old=s.daily
+ if(old?.date===today)return false
+ const day=old?.date===today-1&&old.won?old.day+1:1
+ s.daily={date:today,day,meters:0,won:false}
+ s.boxes??=0
+ return true
+}
+const stepsToday=()=>Math.floor(s.daily.meters/.75)
+const boxesText=n=>n+(n===1?' box':' boxes')
+function addSteps(m){
+ syncDay()
+ const d=s.daily
+ d.meters+=m
+ if(!d.won&&stepsToday()>=100*d.day){
+  d.won=true
+  s.boxes+=d.day
+ }
+}
+function drawSteps(){
+ const d=s.daily,n=stepsToday(),goal=d.day*100
+ $('stepText').textContent=n+'/'+goal+' steps'
+ $('stepFill').style.width=Math.min(100,n/goal*100)+'%'
+ $('boxCount').textContent=s.boxes?boxesText(s.boxes):'Day '+d.day
+ $('steps').classList.toggle('ready',s.boxes>0)
+ if($('dailyStatus')&&$('sheet').open){
+  $('dailyStatus').textContent=dailyStatus()
+  $('dailyBar').style.width=$('stepFill').style.width
+  $('dailyOpen').disabled=!s.boxes
+  $('dailyOpen').textContent=s.boxes?'Open '+boxesText(s.boxes):'No boxes saved'
+ }
+}
+function dailyStatus(){
+ const {day,won}=s.daily
+ return 'Day '+day+' · '+stepsToday()+'/'+day*100+' steps. '+(won?'Earned '+boxesText(day)+'! Tomorrow’s goal is '+(day+1)*100+' steps.':'Reach your goal for '+boxesText(day)+'.')
+}
+function dailyPanel(){
+ draw()
+ show('Daily steps','<strong id="dailyStatus"></strong><div class="meter dailyProgress"><b id="dailyBar"></b></div><button class="primary" id="dailyOpen" onclick="openBoxes()"></button><p>Each day you finish adds 100 steps and one tavern box to tomorrow’s challenge. Miss a day and the goal returns to 100. Unopened boxes stay yours.</p><em>Resets at local midnight. Steps are estimated from GPS while the game is visible, using 0.75 m per step.</em>','','Tavern rewards')
+ drawSteps()
+}
+function openBoxes(){
+ if(!s.boxes)return
+ const totals={},count=s.boxes
+ s.boxes=0
+ for(let i=0;i<count;i++)for(const [k,n] of tavernDrops())totals[k]=(totals[k]||0)+n
+ for(const [k,n] of Object.entries(totals))s[k]+=n
+ draw()
+ show('Tavern rewards','<div id="dailyLoot">'+dropMarkup(Object.entries(totals))+'</div>',btn('Done','hide()'),boxesText(count)+' opened')
+}
+function refreshDay(){if(syncDay()){anchor=null;draw()}}
+setInterval(refreshDay,10000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
+
 function draw(){
+ syncDay();drawSteps()
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
  document.documentElement.classList.toggle('waiting',!live()||!lastFix)
  $('hp').style.width=100*s.hp/maxHP()+'%'
@@ -275,6 +335,7 @@ function spawn(f){
  s.foe={...f,hp,max:hp,guard:false,turn:0};draw()
 }
 function walk(m){
+ addSteps(m)
  progress('trail',m)
  s.wildDistance+=m
  while(s.wildDistance>=12){
@@ -472,8 +533,7 @@ function beginKnock(){
  updateInn()
  localPhoto(o.id).then(file=>{if(file&&active===o)setPhoto(file)}).catch(()=>{})
 }
-function rollLoot(id){
- if(cooldown(id))return []
+function tavernDrops(){
  const pool=['bandages','potions','ether','logs','ores','gems']
  const loot=[['gold',5+Math.floor(Math.random()*21)]]
  const count=2+Math.floor(Math.random()*2)
@@ -481,11 +541,17 @@ function rollLoot(id){
  const k=pool.splice(Math.floor(Math.random()*pool.length),1)[0]
  loot.push([k,k==='gems'?1:1+Math.floor(Math.random()*3)])
  }
+ return loot
+}
+function rollLoot(id){
+ if(cooldown(id))return []
+ const loot=tavernDrops()
  for(const [k,n] of loot)s[k]+=n
  progress('knocks');s.claims[id]=Date.now()+300000
  for(const [k,t] of Object.entries(s.claims))if(t<=Date.now())delete s.claims[k]
  draw();return loot
 }
+function dropMarkup(loot){return loot.map(([k,n],i)=>'<div style="animation-delay:'+i*70+'ms">'+art(k==='gold'?3:items[k][0])+'<strong>+'+n+'</strong><em>'+(k==='gold'?'Gold':items[k][1])+'</em></div>').join('')}
 function tapTavern(){
  const o=active
  if(!o||o.kind!=='inn'||!inReach(o)||bossFor(o.id)||cooldown(o.id)||knocks>=10)return
@@ -495,7 +561,7 @@ function tapTavern(){
  $('percent').textContent=$('fill').style.width=knocks*10+'%'
  if(knocks!==10)return
  const loot=rollLoot(o.id)
- $('drops').innerHTML=loot.map(([k,n],i)=>'<div style="animation-delay:'+i*70+'ms">'+art(k==='gold'?3:items[k][0])+'<strong>+'+n+'</strong><em>'+(k==='gold'?'Gold':items[k][1])+'</em></div>').join('')
+ $('drops').innerHTML=dropMarkup(loot)
  $('knock').disabled=true
  updateInn()
 }
@@ -511,3 +577,41 @@ setInterval(()=>{
 
 draw()
 startGPS()
+
+// Always check the published HTML, even when an old Safari tab or bookmark supplied its own version.
+function watchRelease(){
+ const current=Number(document.documentElement.dataset.release)
+ let checking=false,pending=0,busyUntil=0,changing=false
+ const fingers=new Set()
+ function apply(){
+  if(changing||pending<=current||document.hidden||$('sheet').open||fingers.size||Date.now()<busyUntil||!$('saveWarning').hidden)return
+  const url=new URL(location.href)
+  url.searchParams.set('v',pending)
+  url.searchParams.set('fresh',Date.now())
+  changing=true
+  location.replace(url.href)
+ }
+ async function check(){
+  if(checking||changing||document.hidden||navigator.onLine===false)return
+  checking=true
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000)
+  try{
+   const response=await fetch('./index.html?check='+Date.now(),{cache:'no-store',signal:controller.signal})
+   if(!response.ok)return
+   const source=await response.text()
+   const next=Number(source.match(/data-release="(\d+)"/)?.[1])
+   if(next>current&&source.includes('game.js?v='+next+'"')&&source.includes('map.js?v='+next+'"')){
+    pending=next
+    apply()
+   }
+  }catch{}finally{clearTimeout(timer);checking=false}
+ }
+ document.addEventListener('pointerdown',e=>fingers.add(e.pointerId),true)
+ for(const type of ['pointerup','pointercancel'])document.addEventListener(type,e=>{fingers.delete(e.pointerId);busyUntil=Date.now()+1500},true)
+ document.addEventListener('visibilitychange',()=>{fingers.clear();if(!document.hidden)check()})
+ window.addEventListener('pageshow',check)
+ window.addEventListener('online',check)
+ setInterval(check,90000)
+ setInterval(()=>{if(pending&&navigator.onLine!==false)apply()},2000)
+}
+watchRelease()
