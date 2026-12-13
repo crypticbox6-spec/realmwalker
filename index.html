@@ -20,7 +20,7 @@ meter,progress{display:block;width:100%;accent-color:#ebbe62;height:10px;margin:
 #health{display:block;background:#190d09;width:26cqw;height:9px;border:1px solid #b98453;margin-top:4px}
 #health b{display:block;background:linear-gradient(#fe7856,#9f0d08);height:100%}
 svg{width:100%;height:100%;position:absolute;pointer-events:none}
-path{fill:none;stroke:#ffe299;stroke-width:5;stroke-dasharray:1 23;stroke-linecap:round;filter:drop-shadow(0 0 4px #ff9100)}
+
 #player{position:absolute;transform:translate(-50%,-100%);pointer-events:none;transition:all .65s ease}
 #player:before{content:"";width:150%;height:36%;border:2px solid #a6ffff;position:absolute;left:-25%;bottom:-8%;border-radius:50%;box-shadow:0 0 9px cyan,inset 0 0 8px #7ffcff;background:#67faff24}
 .ready{box-shadow:0 0 14px #ffbc2b,inset 0 0 0 2px #29190b;color:#ffe594}
@@ -62,15 +62,15 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 #place{max-width:74%}
 @media(max-height:620px){#zoom{gap:2px;bottom:24%}#zoom button{min-height:34px;width:36px}}
 
-#camera{display:flex;gap:3px;align-items:center;background:#1a100beb;border:1px solid #bd9256;border-radius:26px;padding:3px;max-width:100%;box-shadow:0 2px 10px #10090070}
-#camera button{background:none;box-shadow:none;border:none;border-radius:22px;padding:0 clamp(6px,2.5cqw,15px);font:bold clamp(13px,3.6cqw,16px) Georgia;min-height:42px}
-#camera button[aria-pressed=true]{background:linear-gradient(#8f4b24,#55200d);box-shadow:inset 0 0 0 1px #e8b96c;color:#fff2c8}
-#camera button:first-child,#camera button:last-child{font:25px system-ui;width:43px;padding:0;color:#f7d492}
-#camera button:active{background:#936335}
+
+
+
+
+
 #zoom{justify-items:center;bottom:34%;right:5px}
 #home{bottom:calc(env(safe-area-inset-bottom) + 24cqw + 150px)}
-.waiting #camera{display:none}
-@media(max-height:600px){#camera button{min-height:34px}#zoom{bottom:33%}#home{bottom:45%}}
+
+@media(max-height:600px){#zoom{bottom:33%}#home{bottom:45%}}
 #compass{width:clamp(58px,16cqw,83px);padding:3px;aspect-ratio:1;border-radius:50%;background:radial-gradient(#604326,#17110d 64%);box-shadow:0 2px 9px #100900,inset 0 0 0 2px #3d2814,inset 0 0 0 3px #b58747}
 #needle{position:relative;display:block;width:100%;height:100%;font:bold 12px Georgia}
 #needle b{position:absolute;transform:translate(-50%,-50%);color:#ffe7b5}
@@ -88,7 +88,7 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 #zoom{bottom:36%}
 #home{bottom:28%}
 footer{padding:0;gap:9px;pointer-events:none}
-footer button,footer nav,#camera{pointer-events:auto}
+footer button,footer nav{pointer-events:auto}
 nav{padding:9px 4px 6px;border-top:2px solid #ad8145;background:linear-gradient(180deg,#28190ef5,#110c09),repeating-linear-gradient(86deg,#92562f 0 1px,#341705 1px 4px);box-shadow:0 -3px 12px #13080199,inset 0 2px #533318;display:grid;grid-template-columns:repeat(4,1fr)}
 nav button{border:0;background:none;box-shadow:none;padding:0 1px;font:bold clamp(12px,3.45cqw,17px) Georgia;color:#f8dba4}
 .art{display:block;flex:none;aspect-ratio:1;width:47px;background:url(icons.png) 0 0/400% 400%;border-radius:5px;box-shadow:0 0 0 1px #614221}
@@ -122,7 +122,7 @@ em{font:13px/1.4 system-ui;display:block;color:#d8c3a6;margin-top:4px}
 .row button{margin:0;padding:6px 10px;font-size:14px}
 .tabs{display:flex;margin:0 0 15px}
 .tabs button{flex:1;margin:2px;font-size:14px;padding:6px}
-#modelPreview{width:min(155px,38vw)}
+#modelPreview{width:min(260px,56vw)}
 @media(max-height:600px){nav .art{width:40px}#home{bottom:32%}footer{gap:4px}}
 
 
@@ -155,25 +155,49 @@ nav button{touch-action:manipulation}
 #drops em{font-size:11px;line-height:1.2}
 @keyframes pop{from{opacity:0;transform:translateY(-50px) scale(.2)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){#drops>div{animation:none}}
+nav{grid-template-columns:repeat(5,minmax(0,1fr));padding:8px 0}
+nav button{font-size:clamp(10px,3.1cqw,15px);position:relative}
+nav .art{width:min(13cqw,65px)}
+nav .questArt{background:url(hud.png) 50% 97.1% / 650% auto}
+#questBadge{position:absolute;right:7%;top:-4px;background:#a9311d;color:#fff5c1;border-radius:50%;border:1px solid #ffda86;min-width:19px;font:bold 15px/18px Georgia}
+.art.skillArt{background-image:url(skills.png);background-size:300% 300%}
+.skillGrid,.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
+.skillTile,.moves button{margin:0;padding:10px 2px;background:radial-gradient(ellipse at top,#634223,#211408 90%);border:1px solid #9d743f;color:#ffe0a6;font:bold clamp(12px,3.3vw,15px) Georgia;box-shadow:inset 0 0 0 2px #1c1309,0 2px 5px #0c0704}
+.skillTile .art,.moves .art{width:min(68%,63px);margin:0 auto 6px;border:1px solid #d2a353;box-shadow:0 0 0 2px #27170b,0 3px 8px #120904aa;border-radius:36% 12%}
+.skillTile strong,.skillTile span{display:block}
+.skillTile span:not(.art){margin-top:3px;color:#fff1cf}
+.skillTile .meter{margin:6px 5px 4px;height:6px}
+.skillTile em{font-size:11px}
+.done{color:#a8db83}.reward{color:#f0c266}
+.moves button{padding:6px}
+.moves .art{width:min(52%,48px)}
+#workFace{margin:0;display:block;isolation:isolate;position:relative;width:100%;aspect-ratio:1;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:0;border:2px solid #dda960;cursor:pointer}
+#workFace>*{pointer-events:none}
+.surface{position:absolute;inset:0;background:url(gather.png) 0 50% / 200% 100%;animation:approach .44s ease-out}
+.rock .surface{background-position:100% 50%}
+@keyframes approach{from{transform:scale(.85);filter:brightness(.55)}to{transform:scale(1);filter:brightness(1)}}
+#hitHint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#1b1008dc;border:1px solid #f5d498;color:#ffebbd;border-radius:22px;padding:9px 20px;white-space:nowrap;font-weight:bold}
+#workFace .tool{position:absolute;width:40%;height:auto;aspect-ratio:108/150;margin-left:-7%;margin-top:-8%;transform-origin:48% 91%;filter:drop-shadow(2px 5px 3px #140900a8);transform:rotate(-24deg);z-index:3}
+#workFace .tool:first-of-type{visibility:hidden}
+#workFace .chip{display:block;background:#eec388;position:absolute;width:8px;height:4px;box-shadow:0 0 3px #64320f;z-index:4;opacity:0}
+#workFace.rock .chip{background:#fffbc1;box-shadow:0 0 6px #ff8a09}
+#nearby,#zoom{bottom:26%}#home{bottom:20%}
+@media(prefers-reduced-motion:reduce){.surface{animation:none}}
+@media(max-height:640px){nav .art{width:42px}.skillTile .art{width:40px}}
+
 </style>
 <main>
 <header><button id="profile" onclick="character()"><i></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button><button id="compass" aria-label="Point north" onclick="realm.rotate(0)"><span id="needle"><b>N</b><b>E</b><b>S</b><b>W</b></span></button></header>
 <canvas id="world"></canvas><div id="shade"></div><button id="place" onclick="mapInfo()">Finding GPS…</button><div id="zoom"><button aria-label="Zoom in" onclick="realm.zoom(1.25)">+</button><button aria-label="Zoom out" onclick="realm.zoom(.8)">−</button></div>
-<div id="player"><canvas id="figure" aria-label="Traveler"></canvas></div><button id="home" hidden onclick="realm.home()">◎ Return to me</button>
+<div id="player"><canvas id="figure" aria-label="Traveler"></canvas></div><button id="home" hidden onclick="realm.cameraMode('follow')">◎ Return to me</button>
 <button id="nearby" onclick="nearbyPanel()">✦ Nearby</button>
 <button id="encounter" hidden onclick="battle()"></button>
 <div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
 <footer>
-<div id="camera" role="group" aria-label="Camera controls">
-<button aria-label="Turn camera left 45 degrees" onclick="realm.rotate(-1)">↶</button>
-<button id="follow" aria-pressed="true" onclick="realm.cameraMode('follow')">Follow</button>
-<button id="turn" aria-pressed="false" onclick="realm.cameraMode('turn')">Turn</button>
-<button id="scout" aria-pressed="false" onclick="realm.cameraMode('scout')">Scout</button>
-<button aria-label="Turn camera right 45 degrees" onclick="realm.rotate(1)">↷</button>
-</div>
-<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="panel('equipment')"><span class="art" style="background-position:66.66666666666667% 0%"></span>Equipment</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
+
+<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="panel('equipment')"><span class="art" style="background-position:66.66666666666667% 0%"></span>Equipment</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
 <dialog id="sheet"><button id="close" aria-label="Close" onclick="hide()">×</button><div id="content"></div></dialog>
-<script src="map.js?v=7"></script><script src="game.js?v=7"></script>
+<script src="map.js?v=8"></script><script src="game.js?v=8"></script>
 </html>
 
