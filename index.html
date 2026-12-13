@@ -1,19 +1,31 @@
 <!doctype html>
-<html lang="en" data-release="42"><meta charset="utf-8">
+<html lang="en" data-release="43"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Realmwalker · The Golden Stag</title>
+<link rel="preload" as="image" href="clearing.webp">
+<link rel="preload" as="image" href="tavern.webp">
+<script>
+ // Keep the shared encounter backgrounds ready without delaying the map.
+ const encounterArt = ['clearing.webp','tavern.webp'].map(src => {
+   const image = new Image()
+   image.decoding = 'async'
+   image.src = src
+   image.decode?.().catch(() => {})
+   return image
+ })
+</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#14110b;color:#fff2ce;font:16px Georgia,serif;overflow:hidden}
-body:before{content:"";position:fixed;inset:-40px;background:center/cover url(road.png);filter:blur(28px) brightness(.32)}
-main{height:100vh;height:100dvh;width:100%;margin:auto;position:relative;overflow:hidden;background:linear-gradient(#10080088,transparent 17%,transparent 65%,#0e0804ea 94%),url(road.png) center/100% 100%;box-shadow:0 0 70px #000;container-type:inline-size}
+body:before{content:"";position:fixed;inset:-40px;background:center/cover url(road.webp);filter:blur(28px) brightness(.32)}
+main{height:100vh;height:100dvh;width:100%;margin:auto;position:relative;overflow:hidden;background:linear-gradient(#10080088,transparent 17%,transparent 65%,#0e0804ea 94%),url(road.webp) center/100% 100%;box-shadow:0 0 70px #000;container-type:inline-size}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid #dbb570;background:linear-gradient(#45311d,#140d08);box-shadow:0 2px 6px #0009,inset 0 0 0 2px #1a0e08;border-radius:6px;min-height:44px;padding:8px 14px;touch-action:manipulation;text-shadow:0 1px 3px black}
 button:hover{filter:brightness(1.2)}button:active{filter:brightness(1.45)}
 header,footer{position:absolute;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:3%;z-index:3}
 header{top:env(safe-area-inset-top)}
-i{display:block;border-radius:50%;width:14cqw;aspect-ratio:1;background:url(hud.png);background-size:650% auto;border:2px solid #e5c480;box-shadow:0 0 0 2px #271605,0 3px 8px #000}
+i{display:block;border-radius:50%;width:14cqw;aspect-ratio:1;background:url(hud.webp);background-size:650% auto;border:2px solid #e5c480;box-shadow:0 0 0 2px #271605,0 3px 8px #000}
 #profile{padding:0 14px 0 0;display:flex;align-items:center;gap:10px;border-radius:40px 7px 7px 40px;text-align:left}
 #profile i{background-position:2% 1%}
 meter,progress{display:block;width:100%;accent-color:#ebbe62;height:10px;margin:5px 0}
@@ -54,7 +66,7 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 
 #world{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #figure{display:block;position:relative;width:100%;height:100%;filter:drop-shadow(1px 1px 1px #170a06a8)}
-#figure:not([data-ready]){background:url(hero.png) center / contain no-repeat}
+#figure:not([data-ready]){background:url(hero.webp) center / contain no-repeat}
 #modelPreview{width:min(220px,50vw);height:auto;background:radial-gradient(ellipse,#a1744140,transparent 70%);display:block;margin:auto}
 #needle{display:block;font:bold 13px/13px Georgia;color:#ffd785}
 #home{position:absolute;left:50%;transform:translateX(-50%);bottom:26%;white-space:nowrap;border-radius:22px;z-index:2}
@@ -91,7 +103,7 @@ footer{padding:0;gap:9px;pointer-events:none}
 footer button,footer nav{pointer-events:auto}
 nav{padding:9px 4px 6px;border-top:2px solid #ad8145;background:linear-gradient(180deg,#28190ef5,#110c09),repeating-linear-gradient(86deg,#92562f 0 1px,#341705 1px 4px);box-shadow:0 -3px 12px #13080199,inset 0 2px #533318;display:grid;grid-template-columns:repeat(4,1fr)}
 nav button{border:0;background:none;box-shadow:none;padding:0 1px;font:bold clamp(12px,3.45cqw,17px) Georgia;color:#f8dba4}
-.art{display:block;flex:none;aspect-ratio:1;width:47px;background:url(icons.png) 0 0/400% 400%;border-radius:5px;box-shadow:0 0 0 1px #614221}
+.art{display:block;flex:none;aspect-ratio:1;width:47px;background:url(icons.webp) 0 0/400% 400%;border-radius:5px;box-shadow:0 0 0 1px #614221}
 nav .art{width:min(15cqw,71px);margin:auto auto 6px;border:2px solid #c4934c;border-radius:16%;box-shadow:0 2px 3px #000,0 0 0 2px #4b301a,inset 0 0 5px #1d1009}
 dialog{width:min(95vw,425px);padding:23px 16px 18px;max-height:87dvh;overscroll-behavior:contain;background:radial-gradient(ellipse at top,#53382088,transparent 70%),repeating-linear-gradient(88deg,#251b13 0 5px,#261a11 5px 8px,#24190f 8px 12px);border:2px solid #c39853;box-shadow:inset 0 0 0 3px #130d07,inset 0 0 0 4px #79542c,inset 0 0 32px #100904,0 12px 40px #000a}
 h2{margin:6px 0 16px;letter-spacing:.6px;font-size:27px;text-shadow:0 2px 3px black}
@@ -139,7 +151,7 @@ nav button{touch-action:manipulation}
 #mp{display:block;height:100%;background:linear-gradient(#86dafe,#165eb7)}
 #coins{font-size:11px}
 #profile{padding-block:3px}
-.art.loot{background-image:url(loot.png);background-size:200% 200%}
+.art.loot{background-image:url(loot.webp);background-size:200% 200%}
 #knock{position:relative;overflow:hidden;display:block;width:100%;padding:0;margin:0 auto 11px;aspect-ratio:16/9;border:2px solid #c98e3b;outline-offset:3px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #knock img{pointer-events:none;width:100%;height:100%;object-fit:cover;display:block}
 #knock #percent{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);background:#150c05df;border:1px solid #dbb465;padding:6px 16px;white-space:nowrap;border-radius:30px;font:bold 18px Georgia}
@@ -158,9 +170,9 @@ nav button{touch-action:manipulation}
 nav{grid-template-columns:repeat(5,minmax(0,1fr));padding:8px 0}
 nav button{font-size:clamp(10px,3.1cqw,15px);position:relative}
 nav .art{width:min(13cqw,65px)}
-nav .questArt{background:url(hud.png) 50% 97.1% / 650% auto}
+nav .questArt{background:url(hud.webp) 50% 97.1% / 650% auto}
 #questBadge{position:absolute;right:7%;top:-4px;background:#a9311d;color:#fff5c1;border-radius:50%;border:1px solid #ffda86;min-width:19px;font:bold 15px/18px Georgia}
-.art.skillArt{background-image:url(skills.png);background-size:300% 300%}
+.art.skillArt{background-image:url(skills.webp);background-size:300% 300%}
 .skillGrid,.moves{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}
 .skillTile,.moves button{margin:0;padding:10px 2px;background:radial-gradient(ellipse at top,#634223,#211408 90%);border:1px solid #9d743f;color:#ffe0a6;font:bold clamp(12px,3.3vw,15px) Georgia;box-shadow:inset 0 0 0 2px #1c1309,0 2px 5px #0c0704}
 .skillTile .art,.moves .art{width:min(68%,63px);margin:0 auto 6px;border:1px solid #d2a353;box-shadow:0 0 0 2px #27170b,0 3px 8px #120904aa;border-radius:36% 12%}
@@ -224,7 +236,7 @@ main:has(#trail:not([hidden])) #home{bottom:35%}
 @keyframes beckon{to{bottom:94%;filter:drop-shadow(0 0 4px #ffde52)}}
 #mentorMap{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 2px 2px #1e0b05)}
 #mentorFace{width:min(55vw,29dvh,240px);display:block;margin:auto}
-.mentorScene{background:radial-gradient(ellipse at bottom,#cd963b80,transparent 72%),linear-gradient(#130e0877,#120806cc),url(road.png) center/cover;border-radius:12px 12px 0 0;border:1px solid #957143;overflow:hidden}
+.mentorScene{background:radial-gradient(ellipse at bottom,#cd963b80,transparent 72%),linear-gradient(#130e0877,#120806cc),url(road.webp) center/cover;border-radius:12px 12px 0 0;border:1px solid #957143;overflow:hidden}
 .speech{background:#23170d;border:1px solid #bf9551;box-shadow:inset 0 0 14px #050200;padding:13px 15px;text-align:left;line-height:1.35;margin-bottom:8px}
 .speech strong{color:#ffd577}
 .speech p{margin:7px 0;font-size:15px}
@@ -238,7 +250,7 @@ main:has(#trail:not([hidden])) #home{bottom:35%}
 .waiting #creatures{display:none}
 #encounter{padding:5px 13px;min-height:38px;font-size:15px;background:#331409d9;border-color:#e1b276}
 .bossView{display:block;margin:auto;width:min(46vw,190px);filter:drop-shadow(0 5px 3px #120600)}
-#sheet.duel{position:fixed;inset:0;margin:auto;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;background:linear-gradient(#10234066,transparent 30%,transparent 59%,#171009df 88%,#100904 100%),url(clearing.png) center/cover,#8daa59;overflow:hidden}
+#sheet.duel{position:fixed;inset:0;margin:auto;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;box-shadow:none;background:linear-gradient(#10234066,transparent 30%,transparent 59%,#171009df 88%,#100904 100%),url(clearing.webp) center/cover,#8daa59;overflow:hidden}
 .duel::backdrop{background:#140e0b}
 .duel #close{top:calc(env(safe-area-inset-top) + 6px);right:8px}
 .duel #content{height:100%;display:grid;place-items:center}
@@ -257,8 +269,8 @@ main:has(#trail:not([hidden])) #home{bottom:35%}
 .tactics button{margin:0;flex:1;padding:4px;font-size:15px;border-radius:12px}
 @media(max-height:650px){.commands{bottom:4px}.commands .moves button,.commands>.primary,.tactics button{min-height:38px}.roundNote{padding:2px}.foeStats{top:5%;padding:6px}.commands .moves .art{display:none}}
 
-.art.trophy{background-image:url(trophies.png);background-size:300% 100%}
-#sheet.recap{background:linear-gradient(#0d16337d,#1c11082e 45%,#110e0d99),url(clearing.png) center/cover;box-shadow:0 10px 26px #0704006b;text-shadow:0 1px 5px #150c02}
+.art.trophy{background-image:url(trophies.webp);background-size:300% 100%}
+#sheet.recap{background:linear-gradient(#0d16337d,#1c11082e 45%,#110e0d99),url(clearing.webp) center/cover;box-shadow:0 10px 26px #0704006b;text-shadow:0 1px 5px #150c02}
 .recap h2{color:#fff;margin:6px auto 0}
 .recap small{color:#ffefae}
 .recap .defeated{width:min(39vw,20dvh,166px);margin:4px auto;filter:drop-shadow(0 6px 4px #25130390)}
@@ -418,7 +430,7 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 
 #sheet #workAction.bite{background:linear-gradient(#318954,#0f512d);border:2px solid #adff96;box-shadow:0 0 16px #52ff8799,inset 0 0 10px #79ed8555;color:#f2ffde}
 #sheet #workAction:disabled{opacity:.85}
-.learning main{background:linear-gradient(#1d120638,#180c0570 54%,#0f0b09ed),url(clearing.png) center/cover}
+.learning main{background:linear-gradient(#1d120638,#180c0570 54%,#0f0b09ed),url(clearing.webp) center/cover}
 .learning #place,.learning header,.learning #sheet #close,.learning #credit,.learning #home,.learning #nearby,.learning #encounter{display:none}
 .learning footer{bottom:var(--safeB);gap:26px}
 .learning nav button.guided{position:relative;overflow:visible;color:#ffef95;outline:2px solid #ffc75e;outline-offset:-2px;border-radius:12px;box-shadow:0 0 17px #ffcb5a77;background:#6f4119}
@@ -593,6 +605,6 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=42"></script><script src="game.js?v=42"></script>
+<script src="map.js?v=43"></script><script src="game.js?v=43"></script>
 </html>
 

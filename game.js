@@ -725,7 +725,7 @@ function bindTurntable(canvas){
  canvas.turn=n=>rotate(n?angle()+n*Math.PI/4:0)
 }
 function model(){
- if(!window.realm?.model)return '<img src="hero.png" alt="Road warden">'
+ if(!window.realm?.model)return '<img src="hero.webp" alt="Road warden">'
  return '<div class="turntable"><button aria-label="Turn left" onclick="$(\'modelPreview\').turn(-1)">‹</button><canvas id="modelPreview" tabindex="0" aria-label="Character preview" width="420" height="420"></canvas><button aria-label="Turn right" onclick="$(\'modelPreview\').turn(1)">›</button></div><em class="rotateHint">Drag to rotate · 360°</em>'
 }
 
@@ -1316,7 +1316,7 @@ setInterval(updateInn,1000)
 function innView(o){
  sound('inn')
  recoverAt=o;knocks=0
- show('The Golden Stag','<img class="interior" src="tavern.png" alt="A glowing hearth and friendly innkeeper"><p id="resting"></p><p>“Welcome in, traveler. Knock on the sign for your bundle.”</p>',btn('<span id="timer">Knock for loot</span>','beginKnock()')+btn('Shop',"panel('shop')",''),esc(o.label||'Wayside tavern'))
+ show('The Golden Stag','<img class="interior" src="tavern.webp" alt="A glowing hearth and friendly innkeeper"><p id="resting"></p><p>“Welcome in, traveler. Knock on the sign for your bundle.”</p>',btn('<span id="timer">Knock for loot</span>','beginKnock()')+btn('Shop',"panel('shop')",''),esc(o.label||'Wayside tavern'))
  updateInn()
 }
 function imagery(o){
@@ -1358,14 +1358,14 @@ async function resetPhoto(){
  beginKnock()
 }
 function fallbackPhoto(img){
- img.onerror=null;img.src='tavern.png';$('photoSource').textContent='Tavern artwork · No aerial photo available'
+ img.onerror=null;img.src='tavern.webp';$('photoSource').textContent='Tavern artwork · No aerial photo available'
 }
 function beginKnock(){
  const o=active
  if(!inReach(o)||bossFor(o.id))return visitSite(o)
  knocks=0
  const src=o.test?null:imagery(o)
- show('Knock for loot',`<p id="resting"></p><button id="knock" onclick="tapTavern()" aria-label="Knock on the tavern"><img referrerpolicy="no-referrer" id="shopPhoto" onerror="fallbackPhoto(this)" src="${src?.url||'tavern.png'}" alt="Tavern location"><span id="percent">Tap to knock</span></button><div class="meter knockBar"><b id="fill" style="width:0%"></b></div><em id="photoSource">${src?'Aerial view · '+src.name:'Tavern artwork'}</em><label class="local">Use my storefront photo<input hidden type="file" accept="image/*" onchange="choosePhoto(this)"></label><button id="resetPhoto" hidden onclick="resetPhoto()">Remove photo</button><div id="drops"></div>`,btn('<span id="timer">Knock for loot</span>','beginKnock()','again')+btn('Inside','visitSite(active)',''),esc(o.label||'The Golden Stag'))
+ show('Knock for loot',`<p id="resting"></p><button id="knock" onclick="tapTavern()" aria-label="Knock on the tavern"><img referrerpolicy="no-referrer" id="shopPhoto" onerror="fallbackPhoto(this)" src="${src?.url||'tavern.webp'}" alt="Tavern location"><span id="percent">Tap to knock</span></button><div class="meter knockBar"><b id="fill" style="width:0%"></b></div><em id="photoSource">${src?'Aerial view · '+src.name:'Tavern artwork'}</em><label class="local">Use my storefront photo<input hidden type="file" accept="image/*" onchange="choosePhoto(this)"></label><button id="resetPhoto" hidden onclick="resetPhoto()">Remove photo</button><div id="drops"></div>`,btn('<span id="timer">Knock for loot</span>','beginKnock()','again')+btn('Inside','visitSite(active)',''),esc(o.label||'The Golden Stag'))
  updateInn()
  localPhoto(o.id).then(file=>{if(file&&active===o)setPhoto(file)}).catch(()=>{})
 }
