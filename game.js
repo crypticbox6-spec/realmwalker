@@ -539,14 +539,14 @@ const paths={
  Archer:[21,'Every third attack deals double damage.','Quick shot','Volley',20,1.7]
 }
 const classQuest=()=>!s.role&&lvl(s.combat)>=5
-const styleOptions={gender:['Male','Female','Nonbinary'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],cut:['Bald','Comb Over','Slick Back','Ponytail','Mohawk','Fade','Curly','Long Curls','Long Straight','Long Braid','Braided','Split','Swept','Crop'],beard:['Clean-shaven','Stubble','Goatee','Trimmed','Full']}
+const styleOptions={gender:['Male','Female'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],cut:['Bald','Comb Over','Slick Back','Ponytail','Mohawk','Fade','Curly','Long Curls','Long Straight','Long Braid','Braided','Split','Swept','Crop'],beard:['Clean-shaven','Stubble','Goatee','Trimmed','Full']}
 let draft=null
 function character(){
  draft=null
  if(s.lesson==='character')return show('Character',model()+'<p>'+esc(s.playerName)+' · '+s.role+'</p><p>Tap Equipment to check your new weapon.</p>',btn('Equipment',"panel('equipment')",'primary guideAction'),'Combat '+combatLabel())
  const role=s.role||'Adventurer'
  const choice=s.role?btn('Change class','classes()',''):classQuest()?btn('Choose your class','meetRowan()'):'<p>Reach Combat 5 to choose your class.</p>'
- show('Character',model()+'<strong>'+(s.playerName?esc(s.playerName)+' · ':'')+role+' · Combat '+combatLabel()+'</strong><p>'+s.look.gender+' · Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
+ show('Character',model()+'<strong>'+(s.playerName?esc(s.playerName)+' · ':'')+role+' · Combat '+combatLabel()+'</strong><p>'+(styleOptions.gender.includes(s.look.gender)?s.look.gender+' · ':'')+'Level '+level()+' · '+s.kills+' victories<br>'+esc(guilds[s.guild]||'No guild')+'</p>'+choice,
  '<div class="tabs">'+btn('Equipment',"panel('equipment')",'')+btn('Customize','customize()','')+btn('Guild hall',"panel('guild')",'')+'</div>','Road warden')
 }
 const hairPresets={Chestnut:'#49291b',Black:'#211b21',Copper:'#b84316',Gold:'#e4ac55',Silver:'#d3cfc5'}
@@ -568,15 +568,25 @@ function customize(){
  const first=s.lesson==='create'
  const name=first?'<label class="nameField">Adventurer name<input id="playerName" autocomplete="off" maxlength="20" placeholder="Choose a name" enterkeyhint="done" onkeydown="if(event.key===&quot;Enter&quot;)this.blur()"><span id="nameHelp" role="alert"></span></label>':''
  const fields={gender:'Gender',skin:'Skin tone',cut:'Hair style',beard:'Beard'}
- const styles=Object.entries(fields).map(([k,label])=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+label+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+styleOptions[k].map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')
+ const styles=Object.entries(fields).map(([k,label])=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+label+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+(k==='gender'&&!styleOptions.gender.includes(draft.gender)?'<option disabled hidden selected>Choose</option>':'')+styleOptions[k].map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')
  const labels={tunic:'Tunic',trousers:'Trousers',boots:'Boots',gloves:'Gloves',belt:'Belt',scarf:'Scarf',cape:'Cape',pack:'Backpack',trim:'Trim'}
  if(s.head){const k=s.head===1?'helm':s.head;labels[k]=items[k][1]}
  if(s.body)labels.armor='Warden plate'
  const defaults=outfitDefaults()
  const colors=Object.entries(labels).map(([k,label])=>picker(k,label,validDye(draft.colors[k])?draft.colors[k]:defaults[k])).join('')
  const preview='<div class="dyePreview">'+model()+'<div class="lookModes"><button id="faceMode" onclick="toggleFace(this)">Show full body</button>'+((s.head||s.body)?'<button id="gearMode" onclick="setGearView(!previewGear)">Show gear</button>':'')+'</div></div>'
- show('Customize',name+preview+'<div class="wardrobe">'+styles+picker('tint','Hair color',draft.tint)+'</div><h3>Outfit colors</h3><div class="wardrobe dyeGrid">'+colors+'</div>',
+ const tabs='<div class="tabs styleTabs" role="group" aria-label="Customization"><button id="featuresTab" aria-pressed="true" class="active" onclick="styleTab(false)">Appearance</button><button id="outfitTab" aria-pressed="false" onclick="styleTab(true)">Outfit colors</button></div>'
+ show('Customize',name+preview+tabs+'<div id="featuresList" class="wardrobe">'+styles+picker('tint','Hair color',draft.tint)+'</div><div hidden id="outfitList" class="wardrobe dyeGrid">'+colors+'</div>',
  first?btn('Begin training','lessonStart()'):btn('Save look','saveLook()')+btn('Cancel','character()',''),first?'Welcome to Realmwalker':'Appearance')
+}
+function styleTab(outfit){
+ $('featuresList').hidden=outfit
+ $('outfitList').hidden=!outfit
+ for(const [id,active] of [['featuresTab',!outfit],['outfitTab',outfit]]){
+  $(id).classList.toggle('active',active)
+  $(id).setAttribute('aria-pressed',String(active))
+ }
+ dyeView(!outfit,false)
 }
 function setGearView(worn){
  previewGear=!!worn
