@@ -99,9 +99,9 @@ function draw(){
  $('encounter').hidden=!f
  $('encounter').innerHTML=f?'<span>'+f.name+' · Lv '+f.level+'</span>':''
 }
-function hide(){dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
+function hide(){harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}}
 function show(title,body,actions='',tag='Realmwalker'){
- dismissRecovery()
+ harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
  const sheet=$('sheet')
  sheet.classList.remove('duel','recap')
@@ -188,48 +188,57 @@ function skillPanel(){
  show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+bar(lvl(s[k])===100?100:s[k]%100,100)+'<em>'+s[k]+' XP</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
 }
 let harvest=null
-function toolSVG(rock){
- const blade=rock?'<path d="M4 37Q38 0 101 34Q49 22 4 37" fill="url(#edge)" stroke="#241b17" stroke-width="2"/><path d="M8 34Q46 11 96 32" fill="none" stroke="#fff4bc" stroke-width="2"/>':'<path d="M18 5Q43 16 69 13L72 30Q38 29 17 51Q4 28 18 5Z" fill="url(#edge)" stroke="#31221d" stroke-width="2"/><path d="M18 5Q4 29 17 51L24 46Q14 28 23 7Z" fill="#fff6d5"/>'
- return '<svg class="tool" viewBox="0 0 108 150" aria-hidden="true"><defs><linearGradient id="edge" x2="0" y2="1"><stop stop-color="#fff5d4"/><stop offset=".36" stop-color="#748694"/><stop offset=".72" stop-color="#273548"/><stop offset="1" stop-color="#d5ecf3"/></linearGradient></defs><path d="M50 9L62 9L57 144L44 143Z" fill="#8d4e23" stroke="#321809" stroke-width="2"/><path d="M53 35L49 139" stroke="#edab5b" stroke-width="3"/>'+blade+'<path fill="#dba14a" stroke="#41280f" stroke-width="2" d="M47 12H64V34H47Z M45 112H59V141H44Z"/><path d="M45 118L58 122M45 125L58 129M45 132L57 136" stroke="#583015" stroke-width="4"/></svg>'
-}
 function zoomNode(o){
- const rock=o.kind==='rock',skill=rock?'mining':'wood'
- if(!inReach(o)||o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
- harvest={o,rock,skill,hits:0,goal:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))}
- show(rock?'Iron outcrop':'Ancient oak','<button id="workFace" class="'+(rock?'rock':'tree')+'" onclick="workHit(event)" aria-label="'+(rock?'Mine rock':'Chop tree')+'"><span class="surface"></span>'+toolSVG(rock)+'<span id="hitHint">Tap to '+(rock?'mine':'chop')+'</span></button><div class="meter knockBar"><b id="hitBar" style="width:0%"></b></div>','','Level '+lvl(s[skill])+' · '+(rock?'Mining':'Woodcutting'))
+ const rock=o.kind==='rock',fish=o.kind==='fish',skill=fish?'fishing':rock?'mining':'wood'
+ if(!inReach(o)||!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
+ const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
+ harvest={o,rock,fish,skill,hits:0,goal}
+ const name=fish?'Fishing waters':rock?'Iron outcrop':'Ancient oak',action=fish?'Cast line':rock?'Mine':'Chop'
+ const scene=window.realm.model?'<canvas id="arena" data-job="'+skill+'" width="540" height="720" onclick="workHit()" aria-label="'+name+'"></canvas>':'<button class="art fieldFallback" onclick="workHit()" aria-label="'+action+'">'+art(fish?12:rock?28:23,'large')+'</button>'
+ const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':'0 / '+goal)+'</span></div>'
+ const controls='<div class="commands"><div id="workNote" role="status" class="heroStats">'+(fish?'River trout':rock?'Iron ore':'Oak logs')+' · '+s[fish?'fish':rock?'ores':'logs']+' in backpack</div><button class="primary" id="workAction" onclick="workHit()">'+action+'</button>'+btn('Return to map','hide()','fieldExit')+'</div>'
+ const sheet=$('sheet')
+ dismissRecovery();sheet.classList.remove('recap');sheet.classList.add('duel')
+ $('content').innerHTML=scene+top+controls
+ if(!sheet.open)sheet.showModal()
+ $('content').scrollTop=0
 }
-function workHit(e){
+function workHit(){
  const h=harvest
- if(!h||h.hits>=h.goal)return
+ if(!h||h.busy||h.hits>=h.goal)return
+ if(h.fish)return gather()
  if(!inReach(h.o)||h.o.kind!=='forest'&&!window.realm.accessible(h.o)){harvest=null;return show('Out of reach','<p>This resource is no longer available.</p>',btn('Close','hide()'))}
- const face=$('workFace'),tool=face.querySelector('.tool')
- const box=face.getBoundingClientRect(),px=e?.detail?e.clientX-box.left:box.width*.5,py=e?.detail?e.clientY-box.top:box.height*.48
- const x=Math.max(.14*box.width,Math.min(px,.84*box.width)),y=Math.max(.16*box.height,Math.min(py,.7*box.height))
- const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
- const swing=tool.cloneNode(true)
- swing.style.left=x+'px';swing.style.top=y+'px';face.appendChild(swing)
- if(swing.animate&&!reduced){
-  swing.animate([{transform:'rotate(92deg)',opacity:1},{transform:'rotate(0deg)',offset:.43,opacity:1},{transform:'rotate(10deg)',offset:.78,opacity:1},{opacity:0}],{duration:310,easing:'ease-out'})
-  face.querySelector('.surface').animate([{transform:'translateX(-3px) scale(1.04)'},{transform:'translateX(2px) scale(1.03)'},{transform:'none'}],{delay:100,duration:130})
-  for(let i=0;i<8;i++){
-   const flake=document.createElement('span');flake.className='chip';flake.style.left=x+'px';flake.style.top=y+'px';face.appendChild(flake)
-   flake.animate([{opacity:1},{opacity:0,transform:'translate('+(Math.random()-.5)*180+'px,'+(-10-Math.random()*90)+'px) rotate(290deg)'}],{delay:90,duration:320})
-   setTimeout(()=>flake.remove(),440)
-  }
+ h.hits++
+ const done=h.hits===h.goal
+ playTool(h,done)
+ const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs'
+ let xp
+ if(done){
+  if(h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
+  xp=gain(h.skill,h.rock?22:18)
+  if(!h.rock)s.bigLogs++
+  progress(h.rock?'ore':'timber');s[k]+=count;draw()
  }
- setTimeout(()=>swing.remove(),310)
- h.hits++;$('hitHint').textContent=h.hits+' / '+h.goal;$('hitBar').style.width=(100*h.hits/h.goal)+'%'
- if(h.hits<h.goal)return
- if(h.o.kind!=='forest'&&!window.realm.collect(h.o))return
- const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs',xp=gain(h.skill,h.rock?22:18)
- if(!h.rock)s.bigLogs++
- progress(h.rock?'ore':'timber');s[k]+=count;draw();harvest=null
  setTimeout(()=>{
-  if(!$('sheet').open||$('workFace')!==face)return
+  if(h!==harvest||!$('sheet').open)return
+  $('workCount').textContent=h.hits+' / '+h.goal
+  $('workBar').style.width=100*h.hits/h.goal+'%'
+ },225)
+ setTimeout(()=>{
+  if(h!==harvest||!$('sheet').open)return
+  if(!done){h.busy=false;$('workAction').disabled=false;return}
+  harvest=null
   show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn('Return to map','hide()'))
- },340)
+ },done?850:435)
 }
-
+function playTool(h,done=false){
+ h.busy=true;$('workAction').disabled=true
+ const a=$('arena')
+ if(a?.dataset&&window.realm.model){
+  a.dataset.at=performance.now()
+  if(done)a.dataset.done='1'
+ }
+}
 const starters={sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
 function welcomeLink(){
  return s.welcome==='waiting'?btn('Open welcome box','welcomeBox()','primary welcomeLink'):''
@@ -537,7 +546,7 @@ function openTrail(){
 function visitSite(o,msg=''){
  if(o.kind==='camp')return campPanel()
  active=o
- if(o.kind==='tree'||o.kind==='rock'||(o.kind==='forest'&&inReach(o)))return zoomNode(o)
+ if(o.kind==='tree'||o.kind==='rock'||(['forest','fish'].includes(o.kind)&&inReach(o)))return zoomNode(o)
  const boss=o.kind==='inn'&&bossFor(o.id)
  const near=inReach(o)
  const detail=near?'Within reach':!validFix()?'Waiting for precise GPS':'Within 65 m to interact · '+Math.round(window.realm.range(o))+' m away'
@@ -554,12 +563,25 @@ function visitSite(o,msg=''){
  show(siteName(o),art(fish?12:11,'large')+notice(msg)+'<p>'+detail+'<br>Stay on a public path to gather.</p>',btn(fish?'Cast line':'Chop oak','gather()','primary',!near)+btn('Backpack',"panel('bag')",''),fish?'Fishing':'Woodcutting')
 }
 function gather(){
- if(!inReach(active)||active.kind!=='fish')return visitSite(active)
- if(Date.now()-lastHarvest<1100)return
+ if(active?.kind!=='fish')return
+ if(!inReach(active))return visitSite(active)
+ if(!harvest||harvest.o!==active)zoomNode(active)
+ const h=harvest
+ if(!h?.fish||h.busy||Date.now()-lastHarvest<1100)return
  lastHarvest=Date.now()
- const fish=active.kind==='fish',k=fish?'fishing':'wood',count=1+Math.floor(lvl(s[k])/10)
- s[fish?'fish':'logs']+=count
- progress('angler',count);const xp=gain(k,15);draw();visitSite(active,'+'+count+(fish?' trout':' oak logs')+' · +'+xp+' XP')
+ playTool(h)
+ $('workCount').textContent='Casting…'
+ $('workBar').style.width='100%'
+ const count=1+Math.floor(lvl(s.fishing)/10)
+ s.fish+=count;progress('angler',count);const xp=gain('fishing',15);draw()
+ setTimeout(()=>{
+  if(h!==harvest||!$('sheet').open)return
+  $('workNote').textContent='+'+count+' trout · +'+xp+' XP'
+  $('workCount').textContent=s.fish+' trout in backpack'
+  $('workBar').style.width='0%'
+  $('workAction').textContent='Cast again'
+  $('workAction').disabled=false;h.busy=false
+ },1100)
 }
 function challenge(){
  const boss=bossFor(active.id)

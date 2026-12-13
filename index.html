@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="26"><meta charset="utf-8">
+<html lang="en" data-release="28"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -171,18 +171,7 @@ nav .questArt{background:url(hud.png) 50% 97.1% / 650% auto}
 .done{color:#a8db83}.reward{color:#f0c266}
 .moves button{padding:6px}
 .moves .art{width:min(52%,48px)}
-#workFace{margin:0;display:block;isolation:isolate;position:relative;width:100%;aspect-ratio:1;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;padding:0;border:2px solid #dda960;cursor:pointer}
-#workFace>*{pointer-events:none}
-.surface{position:absolute;inset:0;background:url(gather.png) 0 50% / 200% 100%;animation:approach .44s ease-out}
-.rock .surface{background-position:100% 50%}
-@keyframes approach{from{transform:scale(.85);filter:brightness(.55)}to{transform:scale(1);filter:brightness(1)}}
-#hitHint{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);background:#1b1008dc;border:1px solid #f5d498;color:#ffebbd;border-radius:22px;padding:9px 20px;white-space:nowrap;font-weight:bold}
-#workFace .tool{position:absolute;width:40%;height:auto;aspect-ratio:108/150;margin-left:-7%;margin-top:-8%;transform-origin:48% 91%;filter:drop-shadow(2px 5px 3px #140900a8);transform:rotate(-24deg);z-index:3}
-#workFace .tool:first-of-type{visibility:hidden}
-#workFace .chip{display:block;background:#eec388;position:absolute;width:8px;height:4px;box-shadow:0 0 3px #64320f;z-index:4;opacity:0}
-#workFace.rock .chip{background:#fffbc1;box-shadow:0 0 6px #ff8a09}
 #nearby,#zoom{bottom:26%}#home{bottom:20%}
-@media(prefers-reduced-motion:reduce){.surface{animation:none}}
 @media(max-height:640px){nav .art{width:42px}.skillTile .art{width:40px}}
 
 
@@ -419,6 +408,16 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
 .recoverTrack span{position:absolute;inset:0 auto 0 0}
 #recoverGreen{background:linear-gradient(#a9fa76,#1fa35a);box-shadow:0 0 8px #91ff90,inset -2px 0 #d4ffbd}
 #recoverCount{position:relative}
+
+#workBar{background:linear-gradient(#fff4a4,#db8d25);transition:width .24s ease-out}
+#content:has([data-job="fishing"]) #workBar{background:linear-gradient(#adfff6,#2895c8);transition:width .95s}
+#arena[data-job]{cursor:pointer;touch-action:manipulation;mask-image:none;-webkit-mask-image:none}
+.duel .commands #workAction{margin:8px 0 5px;font-size:20px;min-height:52px}
+.fieldExit{background:#190f09b8;border:1px solid #deb78199;padding:8px 22px;min-height:40px}
+.duel .fieldFallback{background:#271908b0;width:min(48vw,34dvh);aspect-ratio:1;border-radius:50%}
+@media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){
+ .duel #arena[data-job]{padding-top:min(80px,19dvh)}
+}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -440,6 +439,6 @@ footer,#credit{padding-inline:var(--safeL) var(--safeR)}
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=26"></script><script src="game.js?v=26"></script>
+<script src="map.js?v=28"></script><script src="game.js?v=28"></script>
 </html>
 
