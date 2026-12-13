@@ -1,5 +1,8 @@
-const $=id=>document.getElementById(id),key='realmwalker.road.1'
+const $=id=>document.getElementById(id),key='realmwalker.road.2'
 const s={cooked:0,woodHelm:0,wizardHat:0,leatherHelm:0,rawFish:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+// Retire pre-reset saves. Older tabs can only write to the retired keys.
+try{localStorage.removeItem('realmwalker.road.1')}catch{}
+try{sessionStorage.removeItem('realmwalker.fire.1')}catch{}
 let existing
 try{existing=JSON.parse(localStorage.getItem(key));Object.assign(s,existing)}catch{}
 if(!existing)s.lesson='create'
@@ -745,7 +748,7 @@ function challenge(){
  if(!boss||!inReach(active)||engaged())return visitSite(active)
  spawn(boss);battle()
 }
-const campKey='realmwalker.fire.1'
+const campKey='realmwalker.fire.2'
 let camp=null
 try{camp=JSON.parse(sessionStorage.getItem(campKey))}catch{}
 function rememberCamp(){
