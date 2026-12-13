@@ -92,7 +92,6 @@ function draw(){
  $('coins').textContent=gold(s.gold)+' · '+s.mana+' MP';$('mp').style.width=s.mana+'%'
  if(s.foe?.boss&&s.foe.slot!==cycle())s.foe=null
  $('mentor').hidden=!classQuest()
- $('giftBadge').hidden=s.welcome!=='waiting'
  $('questBadge').hidden=!classQuest()&&!quests.some(ready)
  const f=s.foe
  window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial,f?.boss?f.id:null)
@@ -246,26 +245,17 @@ function playTool(h,done=false){
  }
 }
 const starters={sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
-function welcomeLink(){
- return s.welcome==='waiting'?btn('Open welcome box','welcomeBox()','primary welcomeLink'):''
-}
-function welcomeBox(){
- if(s.welcome!=='waiting')return
- const choices=Object.entries(starters).map(([k,move])=>row(items[k][0],items[k][1],move+' · +3 attack',btn('Choose',"offerStarter('"+k+"')",'buy'))).join('')
- show('Welcome box','<div class="boxSeal">✦</div><p>Choose one free weapon for your journey. All three work with every class.</p>'+choices+'<em>The Outfitter carries the other two.</em>',btn('Choose later','hide()',''),'A gift for new adventurers')
-}
-function offerStarter(k){
- if(s.welcome!=='waiting'||!starters[k])return
- show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack</p><p>This will claim your welcome box and equip the '+items[k][1].toLowerCase()+'.</p>',btn('Claim and equip',"claimStarter('"+k+"')")+btn('Back','welcomeBox()',''),'Welcome box')
-}
-function claimStarter(k){
- if(s.welcome!=='waiting'||!Object.prototype.hasOwnProperty.call(starters,k))return
- s.welcome='claimed';s[k]=1;s.weapon=k
- draw()
- panel('equipment',items[k][1]+' equipped. Your next attack uses '+starters[k].toLowerCase()+'.')
+const classWeapons={Warrior:'sword',Mage:'staff',Archer:'bow'}
+function grantClassWeapon(){
+ const k=classWeapons[s.role]
+ if(!k||s.welcome==='claimed')return ''
+ s.welcome='claimed'
+ s[k]=1
+ if(!s.weapon)s.weapon=k
+ return k
 }
 function weaponSlots(){
- return welcomeLink()+Object.keys(starters).filter(k=>s[k]).map(k=>row(items[k][0],items[k][1],starters[k]+' · +3 attack',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')",'buy'))).join('')+
+ return Object.keys(starters).filter(k=>s[k]).map(k=>row(items[k][0],items[k][1],starters[k]+' · +3 attack',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')",'buy'))).join('')+
  (!s.weapon?'<em>Unarmed · Find weapons at the Outfitter.</em>':'')
 }
 function wearWeapon(k){
@@ -279,7 +269,7 @@ function panel(id,msg=''){
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
-  show('Backpack',notice(msg)+welcomeLink()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
+  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
  }
  if(id==='skills')return skillPanel()
  if(id==='equipment'){
@@ -288,10 +278,10 @@ function panel(id,msg=''){
  if(['shop','market','guild'].includes(id)){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
   let body=''
-  if(id==='shop')body=welcomeLink()
+  if(id==='shop'&&!s.role&&s.welcome!=='claimed')body='<em>At Combat 5, choose a class to receive its weapon for free.</em>'
   if(id==='shop')for(const [k,cost] of Object.entries(prices)){
    const [i,n]=items[k],owned=k!=='potions'&&s[k]
-   body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold||!!starters[k]&&s.welcome==='waiting'))
+   body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold))
   }
   if(id==='market'){
    body='<p>Sell supplies to the traveling merchant.</p>'
@@ -309,7 +299,6 @@ const guilds={camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters
 function gain(k,x){const xp=Math.round(x*(s.guild===k?1.25:1));s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
- if(starters[k]&&s.welcome==='waiting')return welcomeBox()
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
  s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
 }
@@ -476,21 +465,22 @@ function meetRowan(){
 }
 function classes(){
  if(!s.role&&!classQuest())return character()
- show(s.role?'Change class':'Choose your class','<p>'+(s.role?'Switching resets Combat to level 1.':'Your first choice keeps all Combat XP.')+'</p>'+Object.entries(paths).map(([role,[icon,desc,hit,special,cost]])=>row(icon,role,hit+' · '+special+' ('+cost+' MP)<br>'+desc,btn(s.role===role?'Current':'Select',"confirmRole('"+role+"')",'buy',s.role===role))).join(''),btn('Back',s.role?'character()':'meetRowan()',''),'Class training')
+ show(s.role?'Change class':'Choose your class','<p>'+(s.role?'Switching resets Combat to level 1.':'Your first choice keeps all Combat XP.')+'</p>'+Object.entries(paths).map(([role,[icon,desc,hit,special,cost]])=>row(icon,role,hit+' · '+special+' ('+cost+' MP)<br>'+desc+(!s.role&&s.welcome!=='claimed'?'<br>Includes '+items[classWeapons[role]][1]:' '),btn(s.role===role?'Current':'Select',"confirmRole('"+role+"')",'buy',s.role===role))).join(''),btn('Back',s.role?'character()':'meetRowan()',''),'Class training')
 }
 function confirmRole(role){
  if(!paths[role]||s.role===role||(!s.role&&!classQuest()))return
  const detail=s.role?'You will lose all '+s.combat+' Combat XP. Combat drops from level '+lvl(s.combat)+' to level 1. Your character level, other skills and items stay the same.':'Your first choice keeps Combat at level '+lvl(s.combat)+'. Any later class change resets Combat to level 1.'
- show('Become a '+role+'?',art(paths[role][0],'large')+'<p>'+detail+'</p>',btn(s.role?'Reset Combat and switch':'Choose '+role,"chooseRole('"+role+"')")+btn('Cancel','classes()',''),'Class training')
+ show('Become a '+role+'?',art(paths[role][0],'large')+'<p>'+detail+'</p>'+(!s.role&&s.welcome!=='claimed'?'<p>Starter weapon · '+items[classWeapons[role]][1]+'</p>':''),btn(s.role?'Reset Combat and switch':'Choose '+role,"chooseRole('"+role+"')")+btn('Cancel','classes()',''),'Class training')
 }
 function chooseRole(role){
  if(!Object.prototype.hasOwnProperty.call(paths,role)||s.role===role||(!s.role&&!classQuest()))return
  const first=!s.role
  if(!first){s.pastCombat+=s.combat;s.combat=0}
  s.role=role
+ const reward=first&&grantClassWeapon()
  if(s.foe){s.foe.guard=false;s.foe.shots=0}
  draw()
- show(role,art(paths[role][0],'large')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
+ show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
 function moves(f){
  if(!s.role)return btn(starters[s.weapon]||'Attack','fight(0)')
@@ -590,7 +580,7 @@ function fishingStock(o){
  const id=o.id||'water'
  let stock=pools[id]
  if(!stock||(!stock.left&&Date.now()>=stock.refill)){
-  const size=1+Math.floor(Math.random()*3)
+  const size=1+Math.floor(Math.random()*5)
   stock=pools[id]={size,left:size,point:stock?.point}
   if(!o.test)draw()
  }
@@ -1074,12 +1064,9 @@ setInterval(()=>{
  draw();window.realm?.repaint()
 },10000)
 
-if(!s.welcome)s.welcome=level()<5?'waiting':'ineligible'
+grantClassWeapon()
 draw()
 startGPS()
-if(s.welcome==='waiting'&&!s.welcomeSeen&&!$('sheet').open){
- s.welcomeSeen=true;draw();welcomeBox()
-}
 
 // Always check the published HTML, even when an old Safari tab or bookmark supplied its own version.
 function watchRelease(){
