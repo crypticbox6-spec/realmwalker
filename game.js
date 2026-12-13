@@ -10,8 +10,7 @@ const next=()=>s.logs<3?'oak':s.enemy?'wolf':'keep'
 const target=()=>({oak:12,wolf:24,keep:60}[next()])
 function draw(){
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
- const route=$('road'),pt=route.getPointAtLength(route.getTotalLength()*s.m/60)
- Object.assign($('player').style,{left:pt.x/9.4+'%',top:pt.y/16.72+'%',width:(19-s.m*.19)+'%'})
+ if(!live())window.realm?.practice(s.m)
  $('hp').style.width=s.hp+'%'
  $('level').textContent='Lv '+lvl(s.wood+s.combat)+' · '+s.hp+' HP'
  $('gps').textContent=live()?'GPS · '+statusText:'Use GPS'
@@ -20,10 +19,11 @@ function draw(){
   $(id).textContent=name+' · '+(remaining(n)?remaining(n)+' m':s.done?'✓':id==='oak'?s.logs+'/3':id==='wolf'?'Fight':'Enter')
   $(id).className='pin'+(remaining(n)?'':' ready')
  }
- $('oak').hidden=s.done||s.logs>=3
- $('wolf').hidden=$('beast').hidden=!s.enemy
- const objective=s.done?'Reward claimed':next()==='oak'?'Gather oak logs · '+s.logs+'/3':next()==='wolf'?'Defeat the wolf':'Deliver the logs to Highkeep'
- $('task').innerHTML='<small>The King’s Road · '+Math.floor(s.m)+' / 60 m</small>'+objective
+ $('oak').hidden=s.done||s.logs>=3||!!remaining(12)
+ $('keep').hidden=!s.done&&(!!remaining(60)||s.logs<3||!!s.enemy)
+ $('wolf').hidden=$('beast').hidden=!s.enemy||!!remaining(24)||s.logs<3
+ const objective=s.done?'Reward claimed':next()==='oak'?'Gather oak logs · '+s.logs+'/3':next()==='wolf'?'Defeat the wolf':'Finish patrol · Supply Highkeep'
+ $('task').innerHTML='<small>Patrol · '+Math.floor(s.m)+' / 60 m</small>'+objective
  $('step').textContent=s.done?'Next patrol':remaining(target())?(live()?'Walk '+remaining(target())+' m':'Walk +'+Math.min(6,remaining(target()))+' m'):({oak:'Chop oak',wolf:'Face wolf',keep:'Claim reward'}[next()])
 }
 function walk(m){if(!s.done){s.m=Math.min(60,s.m+m);draw()}}
@@ -41,8 +41,8 @@ function show(title,body,actions=''){
 const btn=(label,fn)=>'<button class="primary" onclick="'+fn+'">'+label+'</button>'
 function panel(id){
  page=id
- if(id==='gps'&&s.done)return panel('keep')
- if(id==='gps')return show('Walking mode','<p>Walk in any safe direction with this page open. Stop before interacting. The path is fictional.</p><p>Location stays in memory on this device. Only game progress is saved. '+(live()?'Signal · '+statusText:'Use the Walk button to test indoors.')+'</p>',live()?btn('Stop GPS','stopGPS();hide()'):btn('Enable GPS','startGPS()'))
+ 
+ if(id==='gps')return show('Walking mode','<p>Walk in any safe direction with this page open. Stop before interacting. Stay on public paths. This fantasy map is not for navigation.</p><p>OpenFreeMap receives your IP and requests for nearby map tiles. Exact GPS fixes stay in memory on this device. Walking credit pauses if accuracy is worse than 25 m. '+(live()?'Signal · '+statusText:'Use the Walk button to test indoors.')+'</p>',live()?btn('Stop GPS','stopGPS();hide()'):btn('Enable GPS','startGPS()'))
  if(id==='bag')return show('Travel pack','<p>Oak logs · '+s.logs+' / 3<br>Wolf pelts · '+s.pelts+'<br>Gold · '+s.gold+'</p><p>Completed patrols · '+s.runs+'</p>',btn('Return to road','hide()'))
  if(id==='skills')return show('Skills',['Woodcutting','Combat'].map((name,i)=>{
   const xp=i?s.combat:s.wood
@@ -50,7 +50,7 @@ function panel(id){
  }).join('')+'<p>Each skill level improves your '+ 'harvest XP or combat damage.</p>',btn('Return to road','hide()'))
  if(id==='keep'){
   if(s.done)return show('Highkeep supplied','<p>The carpenter takes your oak logs. The bridge will hold another winter.</p><p>+30 gold · Health restored</p>',btn('Start another patrol','again()'))
-  return show('The King’s Road','<p>The bridge needs repairs. Bring three logs to Highkeep and clear the road.</p><p>'+s.logs+'/3 oak logs · '+(s.enemy?'Wolf at large':'Wolf defeated')+'<br>'+remaining(60)+' m to the castle</p>',remaining(60)||s.enemy||s.logs<3?btn('Back to road','hide()'):btn('Deliver for 30 gold','claim()'))
+  return show('The King’s Road','<p>The bridge needs repairs. Bring three logs to Highkeep and clear the road.</p><p>'+s.logs+'/3 oak logs · '+(s.enemy?'Wolf at large':'Wolf defeated')+'<br>'+remaining(60)+' m left on patrol</p>',remaining(60)||s.enemy||s.logs<3?btn('Back to road','hide()'):btn('Deliver for 30 gold','claim()'))
  }
  const d=remaining(id==='oak'?12:24)
  if(d)return show(id==='oak'?'Old oak':'Grey wolf','<p>Travel another '+d+' m to reach this encounter.</p>',btn('Back to road','hide()'))
@@ -78,17 +78,18 @@ function fight(brace){
 }
 function claim(){
  if(s.done||s.enemy||s.logs!==3||remaining(60))return
- s.done=true;s.gold+=30;s.runs++;s.hp=100;s.logs=0;stopGPS();panel('keep')
+ s.done=true;s.gold+=30;s.runs++;s.hp=100;s.logs=0;draw();panel('keep')
 }
 function again(){if(s.done){Object.assign(s,fresh());hide();draw()}}
 function stopGPS(){
  if(live())navigator.geolocation.clearWatch(watch)
- watch=null;anchor=null;draw()
+ watch=null;anchor=null;window.realm?.clear(s.m);draw()
 }
 function gpsFix({coords:c,timestamp:t}){
  if(!live()||document.hidden)return
- statusText=c.accuracy>25?'Weak':'±'+Math.round(c.accuracy)+' m'
- if(c.accuracy>25){anchor=null;return draw()}
+ statusText=c.accuracy>25?'Low accuracy':'±'+Math.round(c.accuracy)+' m'
+ if(c.accuracy>25){anchor=null;if(c.accuracy<=150)window.realm?.locate(c.latitude,c.longitude);return draw()}
+ window.realm?.locate(c.latitude,c.longitude)
  const now={lat:c.latitude,lon:c.longitude,t,acc:c.accuracy}
  if(anchor){
   const dt=(t-anchor.t)/1000
@@ -112,3 +113,10 @@ function startGPS(){
 document.addEventListener('visibilitychange',()=>{anchor=null})
 draw()
 
+
+function mapInfo(){
+ show('The realm around you','<p>Cabins mark small buildings. Larger footprints become taverns and tall or sprawling buildings become castles. Dirt trails follow mapped streets.</p><p>Tap a building to identify it. Walk anywhere safe to unlock encounters. The patrol destination is fictional.</p>',live()?btn('Refresh map','realm.retry();hide()'):btn('Use GPS',"panel(&quot;gps&quot;)"))
+}
+function inspectSite(kind){
+ show(['Woodland cabin','Wayside tavern','Stone stronghold'][kind],'<p>'+['A small building','A larger building','A tall or expansive building'][kind]+' on the map. This landmark is scenery. No visit is needed.</p>',btn('Continue','hide()'))
+}
