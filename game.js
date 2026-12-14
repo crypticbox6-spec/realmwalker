@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),key='realmwalker.road.2'
+const $=id=>document.getElementById(id),key='realmwalker.road.3'
 // Original one-shot effects, rendered once on demand and shared between plays.
 function renderCue(name){
  const rate=32000,pcm=new Float32Array(rate*2),tau=2*Math.PI
@@ -167,6 +167,8 @@ const s={cooking:0,cooked:0,woodHelm:0,wizardHat:0,leatherHelm:0,sword:0,staff:0
 // Retire pre-reset saves. Older tabs can only write to the retired keys.
 try{localStorage.removeItem('realmwalker.road.1')}catch{}
 try{sessionStorage.removeItem('realmwalker.fire.1')}catch{}
+try{localStorage.removeItem('realmwalker.road.2')}catch{}
+try{sessionStorage.removeItem('realmwalker.fire.2')}catch{}
 let existing
 try{existing=JSON.parse(localStorage.getItem(key));Object.assign(s,existing)}catch{}
 if(!existing)s.lesson='create'
@@ -693,7 +695,7 @@ function guideBody(k,n){
   '<p>Combat level 5 unlocks class training with Rowan. Roaming enemy levels follow your character level.</p>'
  if(k==='bossing')return summary('Each eligible tavern has a 25% chance of a boss every two hours.')+
   [8,9,10].map(i=>oddsRow(i,names[i-4],'Lv 25–100 · per boss encounter','⅓')).join('')+
-  '<p>Bossing adds one damage per level against bosses. A win grants '+skillXP(k,100)+' Bossing XP. Defeated bosses stay gone until the next rotation. The test tavern stays peaceful.</p>'
+  '<p>Bossing adds one damage per level against bosses. A win grants '+skillXP(k,100)+' Bossing XP. Defeated bosses stay gone until the next rotation. The three test bosses start near your first GPS fix. Each returns at the next rotation after defeat. The test tavern stays peaceful.</p>'
  if(k==='craft')return summary('Crafting uses materials in your backpack. Recipes unlock by Crafting level.')+
   recipes.map((_,i)=>i).sort((a,b)=>recipeLevel(a)-recipeLevel(b)).map(i=>{
    const [key,,xp]=recipes[i],gate=recipeLevel(i)
@@ -1227,11 +1229,13 @@ const period=7200000
 const cycle=()=>Math.floor(Date.now()/period)
 function hash(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);h=Math.imul(h^(h>>>16),2246822507);return (h^(h>>>13))>>>0}
 const names=['Goblin','Wolf','Highwayman','Tavern','Dragon','Werewolf','Demon']
+const testBossIcons=new Map([['test-dragon',8],['test-werewolf',9],['test-demon',10]])
 function bossFor(id){
  if(id==='test-inn')return null
  const slot=cycle(),seed=id+'/'+slot
- if(s.wins[id]===slot||hash(seed)%4!==0)return null
- const icon=8+hash(seed+'type')%3
+ const fixed=testBossIcons.get(id)
+ if(s.wins[id]===slot||(!fixed&&hash(seed)%4!==0))return null
+ const icon=fixed??(8+hash(seed+'type')%3)
  return {name:names[icon-4],icon,level:25+hash(seed+'level')%76,slot,id,boss:true}
 }
 const validFix=()=>live()&&lastFix>0&&accuracyM<=25&&Date.now()-lastFix<90000
@@ -1288,6 +1292,7 @@ function visitSite(o,msg=''){
   const mins=Math.max(1,Math.ceil(((boss.slot+1)*period-Date.now())/60000))
   return show(boss.name+' · Lv '+boss.level,(window.realm.model?'<canvas class="bossView" width="420" height="420" data-kind="'+boss.icon+'"></canvas>':art(boss.icon,'large'))+'<p>'+label+'<br>'+detail+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
  }
+ if(o.testBoss)return show('Boss defeated','<p>Returns at the next two-hour rotation.</p>',btn('Nearby','nearbyPanel()'))
  if(o.kind==='inn'){
   if(near){arrival=o.id;return innView(o)}
   return show('The Golden Stag',art(7,'large')+'<p>'+label+' · '+detail+'</p>',btn('Close','hide()'),'Wayside tavern')
@@ -1377,7 +1382,7 @@ function challenge(){
  if(!boss||!inReach(active)||engaged())return visitSite(active)
  spawn(boss);battle()
 }
-const campKey='realmwalker.fire.2'
+const campKey='realmwalker.fire.3'
 let camp=null
 try{camp=JSON.parse(sessionStorage.getItem(campKey))}catch{}
 function rememberCamp(){
