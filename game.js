@@ -61,6 +61,9 @@ function renderCue(name){
   case 'goblin':growl(188,.33);note(.1,620,.24,.16,334);break
   case 'wolf':growl(105,.65);break
   case 'highwayman':sweep(.35,.4);metal(.13,690,.17);break
+  case 'inferno':growl(67,.58);air(.11,.88,.68,180,4200,.21,.55);thud(.45,97,.52);break
+  case 'flamebolt':note(0,145,.47,.36,489,.05,1.7);air(.08,.52,.52,160,3200,.13);thud(.49,94,.53);break
+  case 'rake':air(0,.113,.5,1150,5800,.011);thud(.055,173,.32);break
   case 'boss':growl(71,1.23);thud(.09,120);note(.14,185,1.18,.23,82,.12,2);break
   case 'strike':sweep(.3,.48);break
   case 'sword':sweep(.32,.68);note(.045,1360,.26,.12,420,.094,1.6);break
@@ -102,11 +105,50 @@ const effects=(()=>{
  const buffers=new Map(),playing=new Set()
  try{muted=localStorage.getItem(pref)==='1'}catch{}
  const soundButton=$('mapSound')
+ let themeBuffer=null,loadingTheme=null,music=null,wantsMusic=false
+ const themeLevel=.32
+ function fadeTheme(immediate=false){
+  if(!music)return
+  const {source,level}=music
+  music=null
+  const now=ctx.currentTime
+  level.gain.cancelScheduledValues(now)
+  level.gain.setValueAtTime(immediate?0:level.gain.value,now)
+  if(!immediate)level.gain.linearRampToValueAtTime(0,now+.48)
+  source.stop(now+(immediate?0:.5))
+ }
+ function cueTheme(){
+  if(!ctx||!wantsMusic||music||muted||document.hidden||ctx.state==='closed')return
+  if(!themeBuffer){
+   if(loadingTheme||typeof fetch!=='function')return
+   loadingTheme=fetch('crown-of-cinders.mp3').then(r=>{
+    if(!r.ok)throw Error('Theme unavailable')
+    return r.arrayBuffer()
+   }).then(data=>ctx.decodeAudioData(data)).then(buffer=>{
+    themeBuffer=buffer;cueTheme()
+   }).catch(()=>{}).finally(()=>{loadingTheme=null})
+   return
+  }
+  const source=ctx.createBufferSource(),level=ctx.createGain()
+  source.buffer=themeBuffer;source.loop=true
+  source.loopEnd=Math.min(themeBuffer.duration,128*60/144)
+  level.gain.setValueAtTime(0,ctx.currentTime)
+  level.gain.linearRampToValueAtTime(themeLevel,ctx.currentTime+.32)
+  source.connect(level);level.connect(ctx.destination)
+  source.onended=()=>{source.disconnect();level.disconnect()}
+  music={source,level}
+  source.start()
+ }
+ function bossMusic(on){
+  wantsMusic=on
+  if(!on)fadeTheme()
+  else cueTheme()
+ }
  function sync(){
   if(soundButton){
    const b=soundButton
    b.hidden=!Audio
-   b.setAttribute?.('aria-label',muted?'Enable sound effects':'Mute sound effects')
+   b.setAttribute?.('aria-label',muted?'Enable sound and music':'Mute sound and music')
    b.setAttribute?.('aria-pressed',String(!muted))
    b.classList.toggle('muted',muted)
   }
@@ -116,6 +158,7 @@ const effects=(()=>{
   try{
    if(!ctx||ctx.state==='closed'){ctx=new Audio();buffers.clear()}
    if(ctx.state!=='running')ctx.resume().catch(()=>{})
+   cueTheme()
   }catch{}
  }
  function stop(){
@@ -143,23 +186,24 @@ const effects=(()=>{
   muted=!muted
   try{localStorage.setItem(pref,muted?'1':'0')}catch{}
   sync()
-  if(muted)stop()
+  if(muted){fadeTheme(true);stop()}
   else{unlock();play('menu')}
  }
  if(Audio){
   for(const event of ['pointerdown','touchend','keydown','click'])document.addEventListener(event,unlock,true)
   document.addEventListener('visibilitychange',()=>{
-   if(document.hidden){stop();ctx?.suspend().catch(()=>{})}
+   if(document.hidden){stop();if(ctx?.suspend)ctx.suspend().catch(()=>{})}
    else if(ctx)unlock()
   })
-  window.addEventListener('pagehide',stop)
+  window.addEventListener('pagehide',()=>{stop();ctx?.suspend?.().catch(()=>{})})
+  window.addEventListener('pageshow',()=>{if(ctx)unlock()})
   document.addEventListener('click',e=>{
    if(e.target.closest?.('footer nav button,.tabs button,.skillTile,.slot,.inspectDrop')&&!e.target.closest('button:disabled'))play('menu')
   },true)
   soundButton?.addEventListener('click',toggle)
  }
  sync()
- return {play,stop}
+ return {play,stop,bossMusic}
 })()
 const sound=effects.play
 
@@ -307,7 +351,7 @@ const lessons={
  quests:[4,'Quests','Turn in your first three quests for gold and Combat XP.'],
  weapon:[0,'Backpack','Find your new class weapon. Tap it, then choose Equip.'],
  character:[2,'Character','Open Character, then Equipment to see what you are wearing.'],
- headgear:[0,'Backpack','Tap the Warden helm, then Equip to put it on.'],
+ headgear:[0,'Backpack','Equip your class headgear.'],
  supplies:[3,'Shop','Spend your quest gold on a helm and five Cooked River Trout.']
 }
 const trainingQuests=[
@@ -369,7 +413,8 @@ function resumeLesson(){
  if(!tip)return
  $('coach').hidden=false
  $('coachTitle').textContent=tip[1]
- $('coachText').textContent=stage==='supplies'&&s.helm?'Buy five Cooked River Trout for 50 gold.':tip[2]
+ const gearName=items[lessonHat()][1]
+ $('coachText').textContent=stage==='headgear'?'Tap the '+gearName+', then Equip.':stage==='supplies'?(s.lessonHatPaid?'Buy five Cooked River Trout for 50 gold.':'Buy the '+gearName+' for 45 gold.'):tip[2]
  document.querySelectorAll('footer nav button').forEach((b,i)=>{
   b.disabled=i!==tip[0];b.classList.toggle('guided',i===tip[0])
  })
@@ -390,11 +435,23 @@ function turnIn(i){
  if(i===2)s.lesson='class'
  draw();lessonJournal()
 }
+function lessonHat(){
+ return ({Archer:'leatherHelm',Warrior:'helm',Mage:'wizardHat'})[s.role]||'helm'
+}
+// Carry forward the original 45 gold purchase if this save is midway through training.
+if(['headgear','supplies'].includes(s.lesson)&&!s.lessonHatPaid&&s.helm){
+ const hat=lessonHat()
+ if(hat!=='helm'){
+  s.helm--;s[hat]++
+  if(s.head===1)s.head=hat
+ }
+ s.lessonHatPaid=true
+}
 function lessonOutfitter(){
- const preview=s.lesson==='shop'
- const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!s.helm?'Buy the Warden helm for +2 defense. Equip it from your backpack.':'Buy five Cooked River Trout for 50 gold. Each restores 20 HP.'
- const helm=row(15,'Warden helm','+2 defense',s.helm?'<span class="done">Owned</span>':btn('45 g',"buy('helm')",'buy guideAction',preview))
- const food=row(39,'Cooked River Trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!s.helm))
+ const preview=s.lesson==='shop',hat=lessonHat(),[icon,name]=items[hat],paid=!!s.lessonHatPaid
+ const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!paid?'Buy the '+name+' and equip it from your backpack.':'Buy five Cooked River Trout for 50 gold. Each restores 20 HP.'
+ const helm=preview?'':row(icon,name,craftStats(hat),paid?'<span class="done">Purchased</span>':btn('45 g',"buy('"+hat+"')",'buy guideAction',s.gold<45))
+ const food=row(39,'Cooked River Trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!paid))
  show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','Outfitter · '+gold(s.gold))
 }
 function graduation(){
@@ -402,7 +459,7 @@ function graduation(){
 }
 function finishLessons(){
  if(s.lesson!=='complete')return
- s.lesson='';draw()
+ s.lesson='';delete s.lessonHatPaid;draw()
  document.documentElement.classList.remove('learning')
  $('coach').hidden=true
  document.querySelectorAll('footer nav button').forEach(b=>{b.disabled=false;b.classList.remove('guided')})
@@ -439,8 +496,9 @@ function menuBack(){
   updateInn()
  }
 }
-function hide(){clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
+function hide(){effects.bossMusic(false);clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
+ effects.bossMusic(false)
  harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
  const sheet=$('sheet')
@@ -694,7 +752,7 @@ function guideBody(k,n){
   [4,5,6].map(i=>oddsRow(i,names[i-4],'Per roaming encounter · '+skillXP(k,35)+' XP','⅓')).join('')+
   '<p>Combat level 5 unlocks class training with Rowan. Roaming enemy levels follow your character level.</p>'
  if(k==='bossing')return summary('Each eligible tavern has a 25% chance of a boss every two hours.')+
-  [8,9,10].map(i=>oddsRow(i,names[i-4],'Lv 25–100 · per boss encounter','⅓')).join('')+
+  [8,9,10].map(i=>oddsRow(i,names[i-4],'Lv 25–100 · '+bossMoves[i],'⅓')).join('')+
   '<p>Bossing adds one damage per level against bosses. A win grants '+skillXP(k,100)+' Bossing XP. Defeated bosses stay gone until the next rotation. The three test bosses start near your first GPS fix. Each returns at the next rotation after defeat. The test tavern stays peaceful.</p>'
  if(k==='craft')return summary('Crafting uses materials in your backpack. Recipes unlock by Crafting level.')+
   recipes.map((_,i)=>i).sort((a,b)=>recipeLevel(a)-recipeLevel(b)).map(i=>{
@@ -854,7 +912,7 @@ function panel(id,msg=''){
  if(id==='bag'){
   const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",worn(k)?'slot wearing':'slot'))
   if(['bag','weapon','headgear'].includes(s.lesson)){
-   const guided=s.lesson!=='bag',target=s.lesson==='headgear'?'helm':classWeapons[s.role]
+   const guided=s.lesson!=='bag',target=s.lesson==='headgear'?lessonHat():classWeapons[s.role]
    const grid=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",k===target?'slot guideAction':'slot',k!==target)).join('')
    return show('Backpack',notice(guided?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, Raw River Trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',guided?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
   }
@@ -892,7 +950,14 @@ const skillXP=(k,x)=>Math.round(x*(s.guild===k?1.25:1))
 function gain(k,x){const xp=skillXP(k,x);s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
- if(s.lesson&&(s.lesson!=='supplies'||k!==(s.helm?'cooked':'helm')))return
+ if(s.lesson){
+  if(s.lesson!=='supplies'||k!==(s.lessonHatPaid?'cooked':lessonHat()))return
+  if(!s.lessonHatPaid){
+   if(s.gold<45)return
+   sound('coin');s.gold-=45;s[k]++;s.lessonHatPaid=true
+   return lessonNext('headgear')
+  }
+ }
  if(k==='cooked'){
   if(s.gold<50)return
   sound('coin');s.gold-=50;s.cooked+=5
@@ -901,7 +966,6 @@ function buy(k){
  }
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
  sound('coin');s.gold-=prices[k];s[k]++
- if(s.lesson==='supplies'&&k==='helm')return lessonNext('headgear')
  draw();panel('shop',items[k][1]+' added to your backpack.')
 }
 function sellable(k){
@@ -942,7 +1006,7 @@ function equip(k){
   s.head=s.head===id?0:id
  }else return
  sound('equip')
- if(s.lesson==='headgear'&&s.head===1)return lessonNext('supplies')
+ if(s.lesson==='headgear'&&k===lessonHat()&&worn(k))return lessonNext('supplies')
  draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
 }
 
@@ -1173,7 +1237,7 @@ function moves(f){
  const role=paths[s.role]
  const desc={Archer:'Rain three arrows down',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
  const special=role?combatSlot(s.role,3,role[3],role[4],desc[s.role]+' for '+Math.round(role[5]*100)+'% of normal damage.'+(s.mana<role[4]?' Not enough mana.':''),s.mana<role[4]):''
- const brace=combatSlot('Brace',1,'Brace',0,'Block this turn and double your next attack.'+(f.guard?' Already braced.':''),!!f.guard)
+ const brace=combatSlot('Brace',1,'Brace',0,(f.boss?'Halve the next boss hit and double your next attack.':'Block this turn and double your next attack.')+(f.guard?' Already braced.':''),!!f.guard)
  const supplies=Object.entries(restores).filter(([k])=>s[k]>0).map(([k,n])=>{
   const [icon,label]=items[k],mana=k==='ether',full=mana?s.mana>=100:s.hp>=maxHP()
   const info='Restores '+n+(mana?' MP.':' HP.')+(full?' Already full.':'')
@@ -1290,7 +1354,7 @@ function visitSite(o,msg=''){
  const label=esc(o.label||siteName(o))
  if(boss){
   const mins=Math.max(1,Math.ceil(((boss.slot+1)*period-Date.now())/60000))
-  return show(boss.name+' · Lv '+boss.level,(window.realm.model?'<canvas class="bossView" width="420" height="420" data-kind="'+boss.icon+'"></canvas>':art(boss.icon,'large'))+'<p>'+label+'<br>'+detail+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
+  return show(boss.name+' · Lv '+boss.level,(window.realm.model?'<canvas class="bossView" width="420" height="420" data-kind="'+boss.icon+'"></canvas>':art(boss.icon,'large'))+'<p>'+label+'<br>'+detail+'<br>Every third attack · '+bossMoves[boss.icon]+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
  }
  if(o.testBoss)return show('Boss defeated','<p>Returns at the next two-hour rotation.</p>',btn('Nearby','nearbyPanel()'))
  if(o.kind==='inn'){
@@ -1544,6 +1608,13 @@ function impact(f,damage){
  splat.textContent='−'+damage;splat.hidden=false
  if(!left)$('content').querySelector('.roundNote').textContent=f.name+' defeated!'
 }
+const bossMoves={8:'Fire Breath',9:'Multi Scratch',10:'Fireball'}
+const bossMove=f=>f.boss&&f.turn%3===2?bossMoves[f.icon]:''
+function bossHits(f){
+ const total=incomingDamage(f)
+ const times=f.icon===9?[840,990,1140,1290]:[f.icon===8?1060:1190]
+ return times.map((at,i)=>({at,damage:Math.floor(total/times.length)+(i<total%times.length?1:0)}))
+}
 function playMove(action){
  const f=s.foe,view=$('arena')||$('enemyHP')
  if(!f||!view||view.dataset.motion)return
@@ -1565,7 +1636,13 @@ function playMove(action){
   sound('strike',.84)
   sound('hit',1.105);sound('hit',1.18);sound('hit',1.255)
  }else if(power)sound('hit',reduced?.055:.36)
- if(reply)sound('counter',reduced?.27:.615+delay/1000)
+ const retaliation=reply&&bossMove(f)
+ if(retaliation){
+  view.dataset.special=retaliation
+  if(reduced)sound('counter',.27)
+  else if(f.icon===9)for(const {at} of bossHits(f))sound('rake',(delay+at-55)/1000)
+  else sound(f.icon===8?'inferno':'flamebolt',(delay+(f.icon===8?570:680))/1000)
+ }else if(reply)sound('counter',reduced?.27:.615+delay/1000)
  if(down)sound('fall',reduced?.14:.505+delay/1000)
  view.dataset.at=performance.now()
  if(reply)view.dataset.reply='1'
@@ -1573,14 +1650,30 @@ function playMove(action){
  const activeRound=()=>s.foe===f&&$('sheet').open&&($('arena')||$('enemyHP'))===view
  for(const b of $('content').querySelectorAll('button'))b.disabled=true
  if(power)setTimeout(()=>{if(activeRound())impact(f,power)},reduced?0:360+delay)
+ if(retaliation&&!reduced){
+  let remaining=s.hp
+  for(const {at,damage} of bossHits(f))setTimeout(()=>{
+   if(!activeRound()||!damage)return
+   remaining=Math.max(0,remaining-damage)
+   const hp=$('heroStats').querySelector?.('.battleMeter')
+   if(hp?.querySelector){
+    hp.querySelector('span').style.width=100*remaining/maxHP()+'%'
+    hp.querySelector('strong').textContent=remaining+' / '+maxHP()
+   }
+   const label=$('content').querySelector('.roundNote')
+   label.textContent=retaliation+' · −'+damage+' HP'
+   label.animate?.([{color:'#fff',background:'#c13416',transform:'scale(1.12)'},{color:'#ffdb98',background:'#361516',transform:'scale(1)'}],{duration:145,fill:'forwards'})
+  },delay+at)
+ }
  setTimeout(()=>{
   if(activeRound())fight(action,power)
- },reduced?650:delay+(down?1390:reply?1130:510))
+ },reduced?650:delay+(down?1390:retaliation?1680:reply?1130:510))
 }
 
 function incomingDamage(f){
  const base=(f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)
- return Math.max(1,Math.round(base))*(f.turn%3===2?2:1)
+ const raw=Math.max(1,Math.round(base))*(f.turn%3===2?2:1)
+ return f.boss&&f.guard?Math.ceil(raw/2):raw
 }
 function combatVitals(f){
  const max=maxHP(),next=incomingDamage(f),lethal=next>=s.hp,low=s.hp<=max*.25
@@ -1589,12 +1682,13 @@ function combatVitals(f){
  return `<div class="heroStats battleVitals${warning?' danger':''}" id="heroStats">${meter('HP',s.hp,max,warning||s.role||'Adventurer')}${meter('Mana',s.mana,100,'')}</div>`
 }
 function duelView(f,note,warning){
+ effects.bossMusic(!!f.boss)
  clearTrail()
  dismissRecovery()
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-unarmed="'+(s.weapon?0:1)+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
- const msg=f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
+ const msg=bossMove(f)?bossMove(f)+(f.guard?' · Braced':' incoming · Brace now'):f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
  const actions=moves(f),scroll=again?$('quickItems')?.scrollLeft||0:0
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status=combatVitals(f)
@@ -1651,7 +1745,7 @@ function fight(action,rolled){
  const f=s.foe
  if(!f)return
  if(f.boss&&f.slot!==cycle())return battle()
- if(action===1){if(f.guard)return;progress('spell');f.guard=true;f.turn++;draw();return battle('Blocked the attack.')}
+ if(action===1){if(f.guard)return;progress('spell');f.guard=true;if(!f.boss)f.turn++;draw();return battle('Blocked the attack.')}
  if(action===2)return recover('potions',true)
  if(action!==0&&action!==3)return
  const special=action===3,role=paths[s.role]
@@ -1661,16 +1755,16 @@ function fight(action,rolled){
  progress('duel')
  const damageOut=rolled??damageFor(f,action)
  f.shots=(f.shots||0)+1
- f.hp-=damageOut;f.guard=false
+ f.hp-=damageOut
  if(f.hp<=0)return victory(f)
- const damage=incomingDamage(f)
- f.turn++
+ const damage=incomingDamage(f),enemyAction=bossMove(f)
+ f.guard=false;f.turn++
  s.hp-=damage
  if(s.hp<=0){
   sound('defeat');s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
   return show('You withdrew','<p>You recover at half health. Your items are safe.</p>',btn('Continue','hide()'))
  }
- draw();battle('Dealt '+damageOut+' · Took '+damage+' damage')
+ draw();battle(enemyAction?enemyAction+' · Took '+damage+' damage':'Dealt '+damageOut+' · Took '+damage+' damage')
 }
 
 function stopGPS(resume=false){

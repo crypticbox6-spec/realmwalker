@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="70"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="71"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -826,6 +826,9 @@ footer nav .art{max-width:84%}
 .oddsRow.future b{color:#adbdc4;font-weight:500;font-size:12px}
 @media(max-width:355px){.oddsRow{gap:6px}.oddsRow em{font-size:11px}.oddsRow strong{font-size:13px}}
 
+
+.bossView:is([data-kind="8"],[data-kind="9"],[data-kind="10"]):not(.defeated){width:min(100%,92vw,380px,40dvh);height:auto}
+#sheet.duel.siege #arena{mask-image:none;-webkit-mask-image:none}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -847,5 +850,5 @@ footer nav .art{max-width:84%}
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=70"></script><script src="game.js?v=70"></script>
+<script src="map.js?v=71"></script><script src="game.js?v=71"></script>
 </html>
