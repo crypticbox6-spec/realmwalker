@@ -702,7 +702,7 @@ function recover(k,inBattle=false){
  const after=Math.min(cap,before+restores[k])
  sound('heal');s[k]--;s[stat]=after
  draw()
- if(inBattle)battle('You drank a healing draught.')
+ if(inBattle)battle(items[k][1]+' · +'+(after-before)+(mana?' MP':' HP'))
  else panel('bag')
  const box=$('recovery'),run=++recoveryRun,unit=mana?'MP':'HP'
  const target=inBattle?$('heroStats').getBoundingClientRect():null
@@ -877,14 +877,75 @@ function chooseRole(role){
  draw()
  show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
+function abilityArt(role){
+ const volley=role==='Archer',star=role==='Mage',slam=role==='Warrior'
+ const color=volley?'#23c59a':star?'#9851ed':slam?'#ee7025':'#3879cb'
+ const arrow='<path fill="#fffbdc" stroke="#1a4041" stroke-width="1" d="M0 -27L8 -9 2 -12 2 14 6 18 6 27 0 23 -6 27 -6 18 -2 14 -2 -12 -8 -9Z"/><path fill="#ffc559" d="M0 -24V21L5 24V18L1 14V-14L6 -11Z"/>'
+ const shield='<path d="M32 6Q45 14 54 13C54 34 51 44 32 57C13 44 10 34 10 13Q19 14 32 6Z" fill="#ffe29a" stroke="#422916" stroke-width="2"/><path d="M32 11L49 17Q49 39 32 51Q15 39 15 17Z" fill="'+(slam?'#972b21':'#214474')+'"/><path d="M32 11V51Q49 39 49 17Z" fill="#ffffff38"/><path d="M32 16L36 25 44 28 36 32 32 44 28 32 20 28 28 25Z" fill="#ffedb6"/>'
+ const figure=volley?[-1,1,0].map(i=>'<g transform="translate('+(32+i*14)+' '+(i?35:29)+') rotate('+i*22+') scale('+(i?.85:1)+')">'+arrow+'</g>').join(''):
+ star?'<path d="M59 3L33 42 13 52 20 31Z" fill="#ac90ff"/><path d="M54 8L24 41 10 44Z" fill="#eee7ff"/><path d="M20 20L25 34 40 40 25 44 20 60 16 45 2 40 15 35Z M43 6L45 13 52 15 45 17 43 24 41 17 34 15 41 13Z" fill="#fff6cd"/>':
+ slam?'<path d="M0 13L20 24 6 3 34 20 52 1 45 28 64 17 49 43 61 59 21 47 0 61 10 33Z" fill="#ffb447"/><g transform="translate(8 0) rotate(14 32 32) scale(.9)">'+shield+'</g>':shield
+ return '<svg viewBox="0 0 64 64" aria-hidden="true"><defs><radialGradient id="glint'+role+'"><stop stop-color="'+color+'"/><stop offset="1" stop-color="#080f20"/></radialGradient></defs><rect width="64" height="64" fill="url(#glint'+role+')"/>'+figure+'</svg>'
+}
+function combatSlot(role,action,label,cost,desc,locked){
+ const info=label+' · '+cost+' MP'
+ return `<button class="abilityKey" data-move="${action}" aria-label="${info}. ${desc}" aria-disabled="${locked}" data-title="${info}" data-info="${desc}"><span>${abilityArt(role)}${cost?'<b>'+cost+'</b>':''}</span>${label}</button>`
+}
 function moves(f){
+ if(f.training)return '<div class="tapHint">Tap anywhere to attack</div>'
  const role=paths[s.role]
- const basic=starters[s.weapon]||role?.[2]||'Attack'
- const combo=s.role==='Archer'?' · '+(f.shots%3||0)+'/3':''
- const hint='<div class="tapHint">Tap anywhere to attack · '+basic+combo+'</div>'
- if(f.training||!role)return hint
- const [icon,,,special,mp]=role
- return hint+'<div class="moves classMoves">'+btn(art(icon)+special+' · '+mp+' MP','playMove(3)','',s.mana<mp)+'</div>'
+ const desc={Archer:'Fire a volley of arrows',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
+ const special=role?combatSlot(s.role,3,role[3],role[4],desc[s.role]+' for '+Math.round(role[5]*100)+'% of normal damage.'+(s.mana<role[4]?' Not enough mana.':''),s.mana<role[4]):''
+ const brace=combatSlot('Brace',1,'Brace',0,'Block this turn and double your next attack.'+(f.guard?' Already braced.':''),!!f.guard)
+ const supplies=Object.entries(restores).filter(([k])=>s[k]>0).map(([k,n])=>{
+  const [icon,label]=items[k],mana=k==='ether',full=mana?s.mana>=100:s.hp>=maxHP()
+  const info='Restores '+n+(mana?' MP.':' HP.')+(full?' Already full.':'')
+  return `<button class="quickUse" data-use="${k}" data-title="${label} × ${s[k]}" data-info="${info}" aria-label="${label} × ${s[k]}. ${info}" aria-disabled="${full}">${art(icon)}<b>${s[k]}</b></button>`
+ }).join('')
+ return (supplies?'<div id="quickItems" aria-label="Combat supplies">'+supplies+'</div>':'')+'<div class="actionBar">'+special+brace+'</div>'
+}
+function bindCombatKey(button,tip){
+ let timer,pointer,x,y,skip=false
+ const clear=()=>{clearTimeout(timer);pointer=null}
+ const inspect=()=>{
+  if(!button.isConnected)return
+  tip.innerHTML='<strong>'+button.dataset.title+'</strong>'+button.dataset.info
+  tip.hidden=false
+ }
+ button.oncontextmenu=e=>e.preventDefault()
+ button.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return
+  clear();skip=false;tip.hidden=true
+  pointer=e.pointerId;x=e.clientX;y=e.clientY
+  button.setPointerCapture?.(pointer)
+  timer=setTimeout(()=>{skip=true;inspect()},450)
+ }
+ button.onpointermove=e=>{
+  if(pointer===e.pointerId&&Math.hypot(e.clientX-x,e.clientY-y)>9){skip=true;clear()}
+ }
+ button.onpointercancel=()=>{skip=true;clear()}
+ button.onpointerup=button.onlostpointercapture=clear
+ button.onkeydown=e=>{
+  if(e.key==='Escape')tip.hidden=true
+  if(e.key==='?'){e.preventDefault();inspect()}
+ }
+ button.onclick=e=>{
+  e.stopPropagation();clear()
+  if(skip&&e.detail!==0){skip=false;return}
+  skip=false
+  if(button.getAttribute('aria-disabled')==='true')return inspect()
+  tip.hidden=true
+  const f=s.foe,view=$('arena')||$('enemyHP')
+  if(!f||f.training||!view||view.dataset.motion)return
+  if(button.dataset.use)recover(button.dataset.use,true)
+  else playMove(Number(button.dataset.move))
+ }
+}
+function bindCombatBar(scroll){
+ const tip=$('combatTip'),strip=$('quickItems')
+ if(strip)strip.scrollLeft=scroll
+ for(const button of document.querySelectorAll('#commands [data-move],#commands [data-use]'))bindCombatKey(button,tip)
+ if(tip)tip.onclick=()=>{tip.hidden=true}
 }
 
 const period=7200000
@@ -1153,8 +1214,9 @@ function walk(m){
 }
 const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+combatBonus()+(f.boss?lvl(s.bossing):0)
 let duelId=0
+const empoweredShot=f=>s.role==='Archer'&&(f.shots||0)%3===2
 function damageFor(f,action){
- const crit=s.role==='Archer'&&(f.shots||0)%3===2
+ const crit=empoweredShot(f)
  return Math.min(f.hp,Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(crit?2:1)))
 }
 function enemyMeter(f){
@@ -1167,6 +1229,7 @@ function impact(f,damage){
  $('lostHP').style.width=100*left/f.max+'%'
  $('enemyHP').textContent=left+' / '+f.max+' HP'
  const splat=$('splat')
+ if(empoweredShot(f))splat.classList.add('empowered')
  splat.textContent='−'+damage;splat.hidden=false
  if(!left)$('content').querySelector('.roundNote').textContent=f.name+' defeated!'
 }
@@ -1174,11 +1237,14 @@ function playMove(action){
  const f=s.foe,view=$('arena')||$('enemyHP')
  if(!f||!view||view.dataset.motion)return
  if(action===2)return fight(action)
+ if(action===1&&f.guard)return
  if(action===3&&(!s.role||s.mana<paths[s.role][4]))return
  const reduced=!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  const power=action===1?0:damageFor(f,action)
  const reply=action!==1&&f.hp>power,down=action!==1&&!reply
  view.dataset.motion=action===1?'brace':action===0&&s.weapon?s.weapon:s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ if(action===3&&s.role==='Archer')view.dataset.motion='bow'
+ if(power&&empoweredShot(f))view.dataset.empowered='1'
  const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:s.weapon||({Archer:'bow',Mage:'staff',Warrior:'sword'})[s.role]||'strike'
  sound(cue)
  if(power)sound('hit',reduced?.055:.36)
@@ -1210,15 +1276,16 @@ function duelView(f,note,warning){
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
- const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'')
- const actions=f.training?moves(f):moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+'</div>'
+ const msg=f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
+ const actions=moves(f),scroll=again?$('quickItems')?.scrollLeft||0:0
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status=combatVitals(f)
- const lower='<div class="commands" id="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
+ const lower='<div class="commands" id="commands"><div class="roundNote">'+msg+'</div>'+actions+status+'<div id="combatTip" role="status" hidden></div></div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
  sheet.classList.toggle('siege',!!f.boss)
  $('content').innerHTML=scene+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
+ bindCombatBar(scroll)
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
 }
