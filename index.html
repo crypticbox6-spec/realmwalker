@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="79"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="80"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -567,7 +567,7 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 .duel .commands .moves button:not(:first-child){background:#20384b;border:1px solid #99cfee85;color:#d9f4ff}
 .duel .tactics button,.fieldExit{background:var(--glass);border:1px solid #c9e3e443;color:#eef5f4}
 .duel .roundNote{color:#fff0bf;text-shadow:0 1px 4px #040807}
-@media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){.duel .commands{background:#0d1c24bf;border-radius:19px}}
+@media(orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){.duel .commands{background:#201008bf;border-radius:19px}}
 @media(max-width:360px){.row{gap:6px}.row .directions button{padding-inline:5px}.row .buy{min-width:0}.wardrobe.dyeGrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .learning #zoom,.learning #mentor,.fieldLesson footer nav{display:none}
 .learning #world{pointer-events:none}
@@ -750,7 +750,7 @@ footer nav .art{max-width:84%}
 .skillTile em{font-size:10px;overflow-wrap:anywhere}
 /* Workshop */
 #content:has(.forgeCover)>h2{display:none}
-.forgeCover,.forgePreview{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;border:1px solid #efb26970;background:linear-gradient(90deg,#06131ade,#09162575 48%,transparent 84%),url(workshop.webp) center/cover;box-shadow:inset 0 0 16px #040f1866,0 4px 10px #0003}
+.forgeCover,.forgePreview{position:relative;isolation:isolate;overflow:hidden;border-radius:18px;border:1px solid #efb26970;background:linear-gradient(90deg,#201006de,#210f0775 48%,transparent 84%),url(workshop.webp) center/cover;box-shadow:inset 0 0 16px #040f1866,0 4px 10px #0003}
 .forgeCover{padding:14px;text-align:left;font:600 12px var(--ui);color:#ffe6bf}
 .forgeCover h3{font:normal clamp(24px,7vw,32px)/1.2 Georgia;margin:3px 0 9px}
 .forgeCover .meter{width:48%;height:6px;margin:5px 0;background:#0009}
@@ -776,7 +776,7 @@ footer nav .art{max-width:84%}
 .craftPin b{font-size:23px;color:#ffdb95}
 .craftPin small{display:block;font-size:9px;margin:0 0 3px}
 #craftBadge{position:absolute;right:6%;top:0;font:bold 14px/18px var(--ui);width:19px;border-radius:50%;background:#8feacc;color:#103430;box-shadow:0 0 10px #41c6ad8a}
-.forgePreview{padding:14px 8px;background:linear-gradient(#07121d60,#06131bee 84%),url(workshop.webp) 72% center/cover}
+.forgePreview{padding:14px 8px;background:linear-gradient(#170a0660,#1b0a04ee 84%),url(workshop.webp) 72% center/cover}
 .forgePreview .art{width:clamp(70px,13dvh,105px);margin:0 auto 10px;border-radius:20%;box-shadow:0 0 22px #ffba5d44,0 0 0 3px #100d0b9c}
 .forgePreview strong{display:block;font:600 17px/1.25 var(--ui);color:#ffdf9f}
 .partsTitle{display:flex;justify-content:space-between;align-items:center;color:#e9f2f0;font:500 12px var(--ui);margin:16px 4px 4px}
@@ -913,6 +913,115 @@ button.primary .crystals{color:#0a3545}
 #portalStatus{margin:12px 0}
 @media(max-height:520px){dialog:has(.storeSwitch) #stockGrid{max-height:145px}}
 
+/* Realmwalker • leather binding, forged brass and garnet */
+:root{
+ --ink:#180e0b;--panel:#2f1c14;--line:#e5b16945;--mist:#dfc9a9;--pearl:#fff1d6;
+ --champagne:#ffd68c;--mint:#ffe19b;--glass:#21110ded;
+ --leather:url(leather.webp) center/340px 340px repeat;
+ --binding:radial-gradient(ellipse at 50% 0,#81432642,transparent 54%),linear-gradient(#1d100966,#0f0807aa),var(--leather);
+ --oak:linear-gradient(#68422a99,#24100bd9),var(--leather);
+ --garnet:linear-gradient(#da794541,#831f1388 48%,#4c0d0bd9 54%,#6c2114c9),linear-gradient(#892c1a9c,#6520128c),var(--leather);
+ --relief:inset 0 1px #fff0a556,inset 0 0 0 2px #210b0666,inset 0 -3px 4px #1607047a,0 2px 3px #0902018f;
+ --recess:inset 0 2px 7px #090100bd,0 1px #f6c07624;
+ --lift:0 4px 10px #180a0775,inset 0 0 0 2px #241108,inset 0 0 0 3px #ce955958;
+ --display:Georgia,'Times New Roman',serif
+}
+dialog::backdrop{background:#0b060392;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+#sheet:not(.duel):not(.recap),#lootDetail,#innTrade{
+ background:var(--binding);border:2px solid #c48a48;border-radius:14px;color:var(--pearl);
+ box-shadow:0 22px 58px #090300cf,0 0 0 2px #1b0c05,0 0 0 3px #ecbb765c,inset 0 1px #ffe4ae,inset 0 0 0 3px #251009,inset 0 0 0 4px #b3793c9e,inset 0 0 28px 6px #0d0403b0
+}
+#sheetTag,#lootDetail>small,#innTrade .tradeBar{
+ color:var(--champagne);background:linear-gradient(90deg,transparent,#f5c379,transparent) bottom center/97% 1px no-repeat,linear-gradient(#2b0b0699,#16080255);text-shadow:0 2px 2px #120503;border:0;margin-bottom:6px
+}
+#sheetTag:has(.mint,.crystals),#innTrade .tradeBar:has(.mint,.crystals){
+ background:url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzNjAiIGhlaWdodD0iNTYiIHZpZXdCb3g9IjAgMCAzNjAgNTYiIHByZXNlcnZlQXNwZWN0UmF0aW89Im5vbmUiPgogPGRlZnM+CiAgPGxpbmVhckdyYWRpZW50IGlkPSJicmFzcyIgeDI9IjAiIHkyPSIxIj4KICAgPHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjFiNCIvPjxzdG9wIG9mZnNldD0iLjMiIHN0b3AtY29sb3I9IiNiZDc4MzIiLz48c3RvcCBvZmZzZXQ9Ii42MiIgc3RvcC1jb2xvcj0iI2ZmZTRhMCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2EwNjEyNSIvPgogIDwvbGluZWFyR3JhZGllbnQ+CiAgPGcgaWQ9IndpbmciIHN0cm9rZT0idXJsKCNicmFzcykiIGZpbGw9Im5vbmUiIHN0cm9rZS1saW5lam9pbj0icm91bmQiPgogICA8cGF0aCBkPSJNMCA1MUg1MUw2MiA0M0gxMjhMMTQxIDUwSDE2OUwxODAgNDEiIHN0cm9rZT0iIzFhMDkwMyIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgIDxwYXRoIGQ9Ik0wIDUwSDUxTDYyIDQySDEyOEwxNDEgNDlIMTY5TDE4MCA0MCIgc3Ryb2tlLXdpZHRoPSIxLjUiLz4KICAgPHBhdGggZD0iTTUyIDUwSDEzNUwxMjcgNDZINzBNNiA4SDQyUTUxIDggNTYgMTRMNjQgMjJMNTYgMzBRNTQgMzUgNTEgMzUiLz4KICAgPHBhdGggZD0iTTU5IDE1TDY4IDIyTDU5IDMwTDYzIDIyWk02OSAyMkw3OSAxOUw3NSAyMkw3OSAyNVpNODcgMjJMODAgMjBWMjRaTTE0MiA0NEwxNjkgNDVMMTYzIDQyTDE1OSA0M0wxNTIgNDFaIiBmaWxsPSJ1cmwoI2JyYXNzKSIgc3Ryb2tlPSJub25lIi8+CiAgIDxwYXRoIGQ9Ik02MyAxMFE4NCAzIDk0IDE0UTk5IDE5IDkzIDIxUTg4IDIxIDg5IDE3UTkwIDE0IDkzIDE3TTEwMiAxNVE5NiA4IDc5IDhNNjUgMzRRODcgNDEgOTMgMjlROTYgMjMgOTEgMjRRODcgMjYgOTEgMjhNNjcgMzFMODMgMjdMNzYgMzJaIiBzdHJva2Utd2lkdGg9IjEiIG9wYWNpdHk9Ii44NSIvPgogICA8cGF0aCBkPSJNNjYgMTJRODEgOCA4OCAxNUw3OCAxM0w4MSAxN1oiIGZpbGw9InVybCgjYnJhc3MpIiBzdHJva2U9Im5vbmUiLz4KICA8L2c+CiA8L2RlZnM+CiA8dXNlIGhyZWY9IiN3aW5nIi8+PHVzZSBocmVmPSIjd2luZyIgdHJhbnNmb3JtPSJ0cmFuc2xhdGUoMzYwKSBzY2FsZSgtMSAxKSIvPgogPHBhdGggZD0iTTE4MCAzOUwxOTEgNDhMMTgwIDU1TDE2OSA0OFoiIGZpbGw9IiMzNDE5MDkiIHN0cm9rZT0idXJsKCNicmFzcykiIHN0cm9rZS13aWR0aD0iMS40Ii8+CiA8cGF0aCBkPSJNMTgwIDQyTDE4NyA0OEwxODAgNTNMMTczIDQ4WiIgZmlsbD0iI2JmMzExYSIgc3Ryb2tlPSIjZmRhZTYyIi8+CiA8cGF0aCBkPSJNMTgwIDQyTDE4MCA0OEgxNzNaIiBmaWxsPSIjZmZlNmFlIi8+PHBhdGggZD0iTTE4MCA1M1Y0OEgxODdaIiBmaWxsPSIjNjYwODEzIi8+Cjwvc3ZnPg0K) center bottom/100% 54px no-repeat,linear-gradient(90deg,#18090866,#6b241a66 50%,#18090866);
+ min-height:54px;margin-bottom:3px;padding-bottom:11px
+}
+#sheetTag:has(.mint,.crystals),#tradeGold:has(.mint,.crystals){font:bold clamp(14px,4vw,17px)/1.1 var(--display);text-transform:none;letter-spacing:.2px;gap:7px}
+#sheetTag .mint,#tradeGold .mint,#sheetTag .crystals,#tradeGold .crystals{background:#160b07;border:1px solid #ad7744;box-shadow:var(--recess);padding:5px 9px;border-radius:7px}
+#sheet:not(.duel) #content,#tradeList,#lootScroll,#stockGrid{scrollbar-color:#aa7846 #1a0c0833}
+h2,h3,.duel .foeStats h2,.innTitle h2{font-family:var(--display);color:#ffe4a5;text-shadow:0 2px 2px #130502}
+p,.premium p,.premium em,.stockInfo span,.guideHead em,.oddsRow em,.nameField,.wardrobe label{color:#e8d4b9}
+dialog button:not(.stockTile,.slot,.skillTile,.wearSlot,.recipeCard,.craftPin,.bundle,.quickUse,.abilityKey,.innKey,.inspectDrop,.lookChoice,.swatch,[id]){
+ background:var(--oak);box-shadow:var(--relief);border:1px solid #a3794d;border-radius:8px;color:#ffe6bc;text-shadow:0 1px 2px #180500
+}
+dialog .tabs,.storeSwitch{background:#190b08ae;box-shadow:var(--recess);border:1px solid #885833;border-radius:9px;padding:3px}
+.storeSwitch{width:86%;margin:6px auto}
+.storeSwitch button{flex:1;min-height:36px}
+dialog .tabs button,dialog .storeSwitch button,#sheet .innLinks button,dialog .pay,dialog .primary:not(.slot),dialog .buy{font-family:var(--display);font-weight:700;letter-spacing:.12px}
+dialog .tabs button:not(.active),dialog .storeSwitch button:not(.active){background:transparent;box-shadow:none;border-color:transparent;color:#e6c697}
+dialog .tabs button:not(.active)+button:not(.active){border-left-color:#95633570}
+dialog .tabs button.active,dialog .storeSwitch button.active,dialog button.primary:not(.slot),dialog button.buy,#sheet .innLinks button:last-child,#sheet .commands .moves button:first-child,#sheet .innMenu #innAction,dialog button.guideAction{
+ background:var(--garnet);color:#fff1c7;border:1px solid #ebb05c;border-radius:7px;box-shadow:var(--relief),inset 0 0 8px #f38c3d47;text-shadow:0 1px 2px #220403
+}
+dialog .storeSwitch button.active:before,dialog .storeSwitch button.active:after{content:'◆';color:#ffcb75;font-size:8px;vertical-align:middle;margin-inline:6px}
+dialog button.primary .crystals{color:#b7f7ff}
+#checkout .pay .mint{color:#ffe8a2;text-shadow:0 1px #431302}
+#checkout .stockQty button{color:#ffdd9a;background:var(--oak);border:1px solid #9e6b40;border-radius:7px;box-shadow:var(--relief)}
+#checkout{border:0;background:linear-gradient(90deg,transparent,#e5ad64 23%,#fff2be,#e5ad64 77%,transparent) center top/100% 1px no-repeat,linear-gradient(#1509048a,transparent);padding-top:12px}
+.stockInfo strong,.row strong,.guideHead strong,.oddsRow strong{color:#ffe7b5;font-family:var(--display)}
+.row strong{font-size:15px}
+.offerClock,.receipt{color:#f7d59e}
+#stockTime{color:#ffe9a6}
+#sheet:not(.duel) #close,#sheet.duel #close,#panelBack,#lootClose,#innTrade .tradeBar button{
+ color:#ffe8a9;border:1px solid #ce914d;border-radius:50%;background:radial-gradient(ellipse at 48% 12%,#6b4227,#271108 62%);box-shadow:inset 0 0 0 2px #35190c,inset 0 0 0 3px #bf89436b,0 2px 5px #0b0403a6;text-shadow:0 2px 2px #1c0602
+}
+button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#ffcf72}
+button:active:not(:disabled){filter:brightness(1.2)}
+.notice,#coach,.fieldLesson #coach,.speech,#lessonPin,.guideHead,#recovery,#commands #combatTip{color:#ffe2ad;border:1px solid #b17a47;background:var(--binding);border-radius:10px;box-shadow:var(--lift)}
+.wardrobe select,.nameField input,.wardrobe .swatch input,.guideSelect select{background-color:#190e0a;color:#ffebcc;border-color:#a77546;border-radius:7px;box-shadow:var(--recess)}
+.slot,.skillTile,.skillTile:first-child,.wearSlot,#sheet .recipeCard,#innTrade .recipeCard,.diamondPacks div,.bundleGrid .bundle{
+ background:radial-gradient(ellipse at 50% 15%,#68432999,#1d0f0cd6),var(--leather);border:1px solid #956338;box-shadow:inset 0 0 0 2px #1a0a07,0 2px 5px #09020270;color:#ffe9bf;border-radius:10px
+}
+.slot.empty,.wearSlot.vacant,#sheet .recipeCard.dormant,#innTrade .recipeCard.dormant{background:#160a087a;border-color:#98643577;box-shadow:var(--recess)}
+.wearSlot.worn,#sheet .slot.wearing,#innTrade .slot.wearing,#sheet .recipeCard.available,#innTrade .recipeCard.available,#sheet .craftPin,#innTrade .craftPin,.skillTile:first-child{
+ background:radial-gradient(ellipse at 50% 20%,#9d5e27a1,#31130dc9),var(--leather);border-color:#efbc6c;box-shadow:inset 0 0 0 2px #321806,inset 0 0 15px #da843439
+}
+.slot b{background:#1d0b07ed}
+.loadout{background:radial-gradient(ellipse,#a868367a,transparent 72%)}
+.slot.wearing:after{color:#40200d}
+.meter{background:#180b08}
+.meter b{background:linear-gradient(90deg,#af5621,#ffc457)}
+#sheet .forgeState,.guideNote,.guideTarget,.parts .met,.ingredient .met,.craftGain,.done,.guideLabels,.wearSlot.vacant strong{color:#edc588}
+#profile,#steps,#nearby,#home,#place,#zoom button,#mapSound,footer nav,#innDock,.duel .foeStats,.heroStats,.spoils,.innTitle,.innMenu,#heroStats.battleVitals{
+ background:var(--binding);border:1px solid #d29d5e;color:var(--pearl);box-shadow:var(--lift)
+}
+#profile{border-radius:32px 11px 11px 32px}
+#steps,#place,#nearby,#home,footer nav,#innDock,.duel .foeStats,.spoils,.innMenu,.innTitle,#heroStats.battleVitals{border-radius:11px}
+#compass{background:radial-gradient(#684228,#1c0a04 69%);box-shadow:var(--lift),inset 0 0 0 5px #301506,inset 0 0 0 6px #b37944}
+#credit{background:#190d09ed}#credit a{color:#e8cfac}
+footer nav button,#innDock .innKey{font-family:var(--display);font-weight:700;color:#ffdfa7;text-shadow:0 1px 2px #1a0702}
+footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:0 2px 4px #05010096}
+#commands #quickItems,#commands .quickUse,#commands .abilityKey span,.duel .tactics button,.fieldExit{background:#1a0c08ed;border-color:#d1a05e;color:var(--pearl)}
+#commands .roundNote,.innMenu #timer{color:#ffdf9e}
+#sheet .foeStats .meter b{background:linear-gradient(90deg,#aa2017,#fd8653)}
+@media(max-width:355px){#sheetTag:has(.mint,.crystals),#innTrade .tradeBar:has(.mint,.crystals){background-size:117% 54px,cover}dialog .tabs button{font-size:11px}}
+#commands .actionBar{background:var(--binding);border-radius:10px;box-shadow:var(--lift)}
+#heroStats.battleVitals.danger{border-color:#ff7c5e;box-shadow:0 0 12px #ff432880}
+#commands .quickUse b,#commands .roundNote{background:#190a07ec;border-color:#bb8b53}
+#craftBadge{background:#f7c969;color:#4c210a;box-shadow:0 0 5px #ca853388}
+.recipeCard em,.craftPin em,.ingredient em,.forgePreview em,.wearSlot span:not(.art),#guidePreview p,.partsTitle,.oddsRow.future b,.tierLevel.locked{color:#e1cba9}
+#checkout .stockInfo strong{color:#ffe4ad}
+#innTrade .tradeBar:has(.mint,.crystals){padding-top:3px}
+#sheetTag:has(.mint,.crystals){padding-top:1px}
+#sheetTag:has(.mint) .mint,#tradeGold .mint{font-size:13px}
+#sheetTag:has(.mint) .mint i,#tradeGold .mint i{margin-right:2px}
+#sheet .innLinks button{background:var(--oak);border-color:#997247}
+#sheet .innLinks button:last-child{background:var(--garnet)}
+#sheet .directions button:nth-child(2){background:var(--garnet);color:#ffe7ae}
+#sheet .lookModes button.active,#sheet .tabs .active,#innTrade .tabs .active{background:var(--garnet);color:#ffe8ae}
+#sheet .slot.wearing:after,#innTrade .slot.wearing:after{background:#ffce7a}
+@media (max-height:710px) and (max-width:540px){
+ dialog:has(.storeSwitch) #stockGrid{max-height:clamp(132px,calc(var(--tall) - 353px),340px)}
+ #sheetTag:has(.mint,.crystals){margin-bottom:0}
+ .storeSwitch{margin:4px auto}
+ #checkout{margin-top:6px;padding-top:8px}
+}
+#sheet.duel #sheetTag{display:none}
+.campKitchen{background:var(--binding);border-color:#926339}
+.duel .commands .moves button:not(:first-child){background:var(--oak);border-color:#95683d;color:var(--pearl)}
+#sheet:not(.duel) button.active:not(.stockTile),#innTrade button.active{background:var(--garnet);color:#ffebbd;border-color:#dba35b;box-shadow:var(--relief)}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -937,5 +1046,5 @@ button.primary .crystals{color:#0a3545}
 <div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=79"></script><script src="game.js?v=79"></script>
+<script src="map.js?v=80"></script><script src="game.js?v=80"></script>
 </html>
