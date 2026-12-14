@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="81"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="82"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1048,6 +1048,45 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
 #commands:has(.partyBar) .abilityKey{font-size:10px}
 #sheet:has(.partyBar) #arena{mask-image:none;-webkit-mask-image:none}
 @media(orientation:landscape){#commands:has(.partyBar) .actionBar{top:26%;flex-direction:row;right:4px}#commands:has(.partyBar){gap:2px}#commands:has(.partyBar) .quickUse{width:36px;height:36px;min-height:36px}#commands:has(.partyBar) .ally em{display:none}}
+/* Keep the party canvas and the entire control dock in separate grid cells. */
+#sheet.duel .partyStage{grid-area:2/1;position:relative;place-self:stretch;min-width:0;min-height:0;overflow:hidden;pointer-events:none}
+#sheet.duel .partyStage #arena{position:absolute;inset:0;display:block;width:100%;height:100%;aspect-ratio:auto;object-fit:contain;object-position:50% 22%;margin:0}
+#sheet.duel .partyStage>.art{position:absolute;inset:0;margin:auto}
+#sheet.duel #content:has(.partyStage){grid-template: auto minmax(0,1fr) auto / minmax(0,1fr);row-gap:3px}
+#sheet.duel .partyStage~.foeStats{grid-area:1/1;margin:0 auto}
+#sheet.duel .partyStage~#splat{grid-area:2/1;top:-22%;left:6%}
+#sheet.duel .partyStage~#commands{
+ grid-area:3/1;display:grid;position:relative;width:min(100%,460px);margin:0 auto;align-self:end;
+ grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto auto;gap:4px 6px;align-items:center
+}
+.partyStage~#commands .partyBar{grid-area:1/1}
+.partyStage~#commands #partyClock{grid-area:2/1;line-height:1.15}
+.partyStage~#commands #quickItems{grid-area:3/1}
+.partyStage~#commands #heroStats{grid-area:4/1}
+#sheet.duel .partyStage~#commands .actionBar{grid-area:1/2/5/3;position:static;transform:none;flex-direction:column;gap:4px;padding:4px 3px}
+#sheet.duel .partyStage~#commands .abilityKey{min-width:54px;gap:1px}
+#sheet.duel .partyStage~#commands .abilityKey span{width:clamp(36px,5.5dvh,47px)}
+.partyStage~#commands .ally{padding-inline:1px}
+.partyStage~#commands .ally strong{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#sheet.duel .partyStage~#commands #combatTip{right:68px;left:auto;top:50%;width:calc(100% - 74px)}
+@media (orientation:landscape),(min-aspect-ratio:9/10) and (min-width:620px){
+ #sheet.duel #content:has(.partyStage){grid-template:auto minmax(0,1fr) / minmax(0,1fr) minmax(285px,44%);gap:4px 6px;padding-top:6px}
+ #sheet.duel .partyStage~.foeStats{grid-area:1/1/2/3;padding:4px 8px}
+ #sheet.duel .partyStage~#commands{grid-area:2/2;align-self:center}
+ #sheet.duel .partyStage~.foeStats h2{margin:0;font-size:17px}
+ #sheet.duel .partyStage~.foeStats .meter{height:7px;margin:3px}
+ #sheet.duel .partyStage~.foeStats span{font-size:11px}
+}
+@media(max-height:430px),(max-width:355px){
+ .partyStage~#commands .ally strong{font-size:10px}
+ .partyStage~#commands .ally em{display:none}
+ .partyStage~#commands .battleMeter{padding-inline:4px;font-size:11px}
+ .partyStage~#commands .battleMeter em{font-size:9px}
+ #sheet.duel .partyStage~#commands .abilityKey{min-width:46px}
+ #sheet.duel .partyStage~#commands .abilityKey span{width:32px}
+ #sheet.duel .partyStage~#commands .quickUse{min-height:36px;width:36px;height:36px}
+ #sheet.duel .partyStage~#commands{gap:2px 4px}
+}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -1072,5 +1111,5 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
 <div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=81"></script><script src="link.js?v=81"></script><script src="game.js?v=81"></script>
+<script src="map.js?v=82"></script><script src="link.js?v=82"></script><script src="game.js?v=82"></script>
 </html>

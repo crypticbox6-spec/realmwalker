@@ -2286,7 +2286,8 @@ function duelView(f,note,warning,partyUI=null){
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
  sheet.classList.toggle('siege',!!f.boss)
- $('content').innerHTML=scene+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
+ const stage=partyUI?'<div class="partyStage">'+scene+'</div>':scene
+ $('content').innerHTML=stage+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
  bindCombatBar(scroll)
  if(partyUI&&!partyUI.controls)for(const button of document.querySelectorAll('#commands button,#battlefield'))button.disabled=true
  if(!sheet.open)sheet.showModal()
