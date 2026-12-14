@@ -894,7 +894,7 @@ function combatSlot(role,action,label,cost,desc,locked){
 function moves(f){
  if(f.training)return '<div class="tapHint">Tap anywhere to attack</div>'
  const role=paths[s.role]
- const desc={Archer:'Fire a volley of arrows',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
+ const desc={Archer:'Rain three arrows down',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
  const special=role?combatSlot(s.role,3,role[3],role[4],desc[s.role]+' for '+Math.round(role[5]*100)+'% of normal damage.'+(s.mana<role[4]?' Not enough mana.':''),s.mana<role[4]):''
  const brace=combatSlot('Brace',1,'Brace',0,'Block this turn and double your next attack.'+(f.guard?' Already braced.':''),!!f.guard)
  const supplies=Object.entries(restores).filter(([k])=>s[k]>0).map(([k,n])=>{
@@ -1243,22 +1243,27 @@ function playMove(action){
  const power=action===1?0:damageFor(f,action)
  const reply=action!==1&&f.hp>power,down=action!==1&&!reply
  view.dataset.motion=action===1?'brace':action===0&&s.weapon?s.weapon:s.role==='Mage'||s.role==='Archer'?'cast':'strike'
- if(action===3&&s.role==='Archer')view.dataset.motion='bow'
+ const volley=action===3&&s.role==='Archer'&&!reduced
+ const delay=volley?820:0
+ if(volley)view.dataset.motion='volley'
  if(power&&empoweredShot(f))view.dataset.empowered='1'
  const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:s.weapon||({Archer:'bow',Mage:'staff',Warrior:'sword'})[s.role]||'strike'
- sound(cue)
- if(power)sound('hit',reduced?.055:.36)
- if(reply)sound('counter',reduced?.27:.615)
- if(down)sound('fall',reduced?.14:.505)
+ sound(cue,volley?.285:0)
+ if(volley){
+  sound('strike',.84)
+  sound('hit',1.105);sound('hit',1.18);sound('hit',1.255)
+ }else if(power)sound('hit',reduced?.055:.36)
+ if(reply)sound('counter',reduced?.27:.615+delay/1000)
+ if(down)sound('fall',reduced?.14:.505+delay/1000)
  view.dataset.at=performance.now()
  if(reply)view.dataset.reply='1'
  if(down)view.dataset.down='1'
  const activeRound=()=>s.foe===f&&$('sheet').open&&($('arena')||$('enemyHP'))===view
  for(const b of $('content').querySelectorAll('button'))b.disabled=true
- if(power)setTimeout(()=>{if(activeRound())impact(f,power)},reduced?0:360)
+ if(power)setTimeout(()=>{if(activeRound())impact(f,power)},reduced?0:360+delay)
  setTimeout(()=>{
   if(activeRound())fight(action,power)
- },reduced?650:down?1390:reply?1130:510)
+ },reduced?650:delay+(down?1390:reply?1130:510))
 }
 
 function incomingDamage(f){
