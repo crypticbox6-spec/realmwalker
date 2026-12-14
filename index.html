@@ -1,14 +1,15 @@
 <!doctype html>
-<html lang="en" data-release="44"><meta charset="utf-8">
+<html lang="en" data-release="45"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Realmwalker · The Golden Stag</title>
 <link rel="preload" as="image" href="clearing.webp">
 <link rel="preload" as="image" href="tavern.webp">
+<link rel="preload" as="image" href="siege.webp" fetchpriority="low">
 <script>
  // Keep the shared encounter backgrounds ready without delaying the map.
- const encounterArt = ['clearing.webp','tavern.webp'].map(src => {
+ const encounterArt = ['clearing.webp','tavern.webp','siege.webp'].map(src => {
    const image = new Image()
    image.decoding = 'async'
    image.src = src
@@ -152,12 +153,6 @@ nav button{touch-action:manipulation}
 #coins{font-size:11px}
 #profile{padding-block:3px}
 .art.loot{background-image:url(loot.webp);background-size:200% 200%}
-#knock{position:relative;overflow:hidden;display:block;width:100%;padding:0;margin:0 auto 11px;aspect-ratio:16/9;border:2px solid #c98e3b;outline-offset:3px;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-#knock img{pointer-events:none;width:100%;height:100%;object-fit:cover;display:block}
-#knock #percent{position:absolute;left:50%;bottom:9px;transform:translateX(-50%);background:#150c05df;border:1px solid #dbb465;padding:6px 16px;white-space:nowrap;border-radius:30px;font:bold 18px Georgia}
-#knock:disabled{opacity:.8;filter:none}
-.knockBar{margin:5px 0;height:14px}
-.knockBar b{transition:width .09s;background:linear-gradient(#fff0aa,#de8e2e)}
 .local{display:inline-block;cursor:pointer;color:#ffda95;padding:12px;text-decoration:underline;font-size:14px}
 #resting{color:#f6d29c;font-size:15px;margin:8px auto}
 #drops{display:flex;justify-content:center;gap:7px;margin:5px 0}
@@ -589,6 +584,43 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 .duel #panelSound{top:calc(var(--safeT) + 6px);left:calc(var(--safeL) + 6px)}
 #mapSound{top:calc(var(--safeT) + clamp(82px,21cqw,116px));right:calc(var(--safeR) + 15px)}
 @media(max-height:530px){#mapSound{top:calc(var(--safeT) + 64px);right:calc(var(--safeR) + 8px)}}
+#sheet.innScene{background:#251308}
+#sheet.innScene #content{position:absolute;inset:0;display:block;padding:0;text-align:center;isolation:isolate;overflow:hidden}
+.innBackdrop,#innStage,.innScene #content:after{position:absolute;inset:0;width:100%;height:100%}
+.innBackdrop{background-position:40% center;background-size:cover}
+#innStage{touch-action:manipulation;cursor:pointer}
+#innStage[data-at],#innStage[data-seated]{cursor:default}
+.innScene #content:after{content:"";background:linear-gradient(#13090599,transparent 32%,transparent 61%,#110803eb 94%);pointer-events:none}
+.innTitle,.innMenu{position:absolute;z-index:1;left:50%;transform:translateX(-50%);font:600 14px/1.3 var(--ui);color:#ffe9bf;background:linear-gradient(#2c1914ed,#170f0bef);border:1px solid #dfad647a;border-radius:20px;box-shadow:0 6px 25px #11050077;backdrop-filter:blur(8px)}
+.innTitle{top:calc(var(--safeT) + 12px);width:min(calc(100% - 114px),350px);padding:9px 6px;pointer-events:none}
+.innTitle small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;display:block}
+.innTitle h2{font:normal clamp(19px,5vw,27px) Georgia;margin:4px auto;color:#fff1d7}
+.innTitle #resting{font-size:clamp(11px,3.3vw,14px);margin:0}
+.innMenu{bottom:calc(var(--safeB) + 10px);width:min(94%,432px);padding:8px;max-height:41%;overflow:auto}
+.innMenu #drops:empty,.innMenu #timer:empty{display:none}
+.innMenu #timer{color:#f4d097;margin:3px}
+#sheet .innMenu #innAction{width:100%;margin:0 0 5px;font:600 17px var(--ui)}
+.innLinks{display:flex;gap:5px}
+.innLinks button{flex:1;margin:0;font:600 14px var(--ui);background:#fff3cd0c;color:#fff1dd;border:1px solid #ffda923b;box-shadow:none;border-radius:13px}
+.innMenu #drops .art{width:min(6dvh,46px)}
+.innMenu #drops em{display:block}
+#lootInfo #shopPhoto{width:100%;border-radius:12px}
+@media(orientation:landscape){
+ #innStage{width:60%}
+ .innScene #content:after{background:linear-gradient(90deg,transparent 42%,#120805b5 75%)}
+ .innTitle,.innMenu{width:37%;left:77%;max-height:61%}
+ .innTitle{top:calc(var(--safeT) + 9px)}
+ .innMenu{bottom:calc(var(--safeB) + 8px)}
+ .innMenu #drops .art{width:min(9dvh,46px)}
+}
+@media(max-height:680px) and (orientation:portrait){
+ .innMenu #drops em{display:none}
+ .innMenu{bottom:calc(var(--safeB) + 4px);padding:4px}
+}
+#sheet.duel.siege,#sheet.recap.siege{background:linear-gradient(#180a2555,transparent 32%,transparent 56%,#160b16ee 97%),url(siege.webp) center 42%/cover,#281c30}
+#sheet.recap.siege{background-blend-mode:normal,soft-light;background-color:#462b36}
+.innMenu #innAction[hidden]{display:none}
+@media(orientation:landscape){#sheet.duel.siege{background-position:center 35%}}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -609,7 +641,6 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div><div class="recoverLine"><b id="recoverName"></b><strong id="recoverGain"></strong></div>
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
-<dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back to rewards</button></form></div></dialog>
-<script src="map.js?v=44"></script><script src="game.js?v=44"></script>
+<dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
+<script src="map.js?v=45"></script><script src="game.js?v=45"></script>
 </html>
-

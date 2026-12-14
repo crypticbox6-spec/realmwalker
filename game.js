@@ -85,6 +85,7 @@ function renderCue(name){
   case 'equip':air(0,.18,.3,360,1900);metal(.05,640,.19);break
   case 'craft':metal(0,580,.24);metal(.205,860,.23);bell(.34,1175,.19);break
   case 'knock':thud(0,206,.36);note(0,428,.12,.26,328);break
+  case 'door':thud(0,133,.34);note(.06,167,.51,.12,102);air(.08,.42,.16,210,960);break
   case 'inn':chord([330,494,554,659],.11,.23);break
   case 'fire':air(0,.66,.35,130,1850,.081,2.1);for(let i=0;i<8;i++)air(.06+i*.08,.045,.24,800,5800);break
   case 'menu':note(0,442,.082,.19,300);note(.022,735,.075,.11);break
@@ -373,12 +374,12 @@ function finishLessons(){
  hide();startGPS();window.realm.repaint()
 }
 
-function hide(){if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
+function hide(){visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
  harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
  const sheet=$('sheet')
- sheet.classList.remove('duel','recap')
+ sheet.classList.remove('duel','recap','innScene','siege');visit=null
  $('sheetTag').textContent=tag
  $('content').innerHTML='<h2>'+title+'</h2>'+body+actions
  if(body.includes('id="modelPreview"'))bindTurntable($('modelPreview'))
@@ -476,7 +477,7 @@ function zoomNode(o){
  const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':'0 / '+goal)+'</span></div>'
  const controls='<div class="commands"><div id="workNote" role="status" class="heroStats">'+(fish?'River trout':rock?'Iron ore':'Oak logs')+' · '+s[fish?'fish':rock?'ores':'logs']+' in backpack</div><button class="primary" id="workAction" onclick="workHit()">'+action+'</button>'+ (o.training?'':btn('Return to map','hide()','fieldExit'))+'</div>'
  const sheet=$('sheet')
- dismissRecovery();sheet.classList.remove('recap');sheet.classList.add('duel')
+ dismissRecovery();sheet.classList.remove('recap','siege','innScene');sheet.classList.add('duel')
  $('content').innerHTML=scene+top+controls
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
@@ -1170,6 +1171,7 @@ function duelView(f,note,warning){
  const lower='<div class="commands" id="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
+ sheet.classList.toggle('siege',!!f.boss)
  $('content').innerHTML=scene+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
@@ -1211,7 +1213,7 @@ function victory(f){
  const figure=window.realm.model?'<canvas class="bossView defeated" width="420" height="420" data-kind="'+f.icon+'"></canvas>':art(f.icon,'large')
  const news=!before&&classQuest()?'<p class="unlocked">New quest · Choose your class</p>':''
  show(f.name+' defeated',figure+'<div class="spoils">'+summary+'<h3>Loot collected</h3><div class="prizes">'+dropMarkup(loot)+'</div>'+news+'</div>',btn(f.training?'Find the fishing spot':'Continue','hide()'),'Victory · Level '+f.level)
- $('sheet').classList.add('recap')
+ $('sheet').classList.add('recap');$('sheet').classList.toggle('siege',!!f.boss)
 }
 
 function fight(action,rolled){
@@ -1295,7 +1297,7 @@ function inspectSite(k){
  if(k===4)return show('Timber shed','<p>This marks a small mapped building. Its real use is unknown.</p>',btn('Nearby','nearbyPanel()'))
  show(['Building footprint','Wayside tavern','Large building'][k],'<p>Buildings follow mapped footprints. Look for a tankard or boss marker to visit a tavern.</p>',btn('Nearby','nearbyPanel()'))
 }
-let knocks=0,photoURL='',recoverAt=null
+let photoURL='',recoverAt=null
 const cooldown=id=>Math.max(0,(s.claims[id]||0)-Date.now())
 const clockText=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 function hearth(){
@@ -1308,24 +1310,74 @@ function hearth(){
  return true
 }
 function updateInn(){
- const ready=hearth()
- if(!$('sheet').open||!$('resting')||!active)return
- $('resting').textContent=(ready?'By the hearth':'Recovery paused')+' · '+s.hp+' HP · '+s.mana+' MP'
- const wait=cooldown(active.id)
- if($('timer'))$('timer').textContent=wait?'Loot returns in '+clockText(wait):'Knock for loot'
- if($('knock')){
-  $('knock').disabled=!!wait||!inReach(active)||!!bossFor(active.id)
-  if(!wait&&knocks===10){knocks=0;$('percent').textContent='Tap to knock';$('fill').style.width='0%';$('drops').innerHTML=''}
-  const repeat=$('timer')?.parentElement
-  if(repeat?.classList?.contains('again')){repeat.hidden=!wait;repeat.disabled=true}
- }
+ const ready=hearth(),v=visit
+ if(!inInn(v))return
+ $('resting').textContent=(ready?'Resting':'Recovery paused')+' · '+s.hp+' HP · '+s.mana+' MP'
+ const wait=cooldown(v.site.id),near=inReach(v.site)&&!bossFor(v.site.id)
+ if(!wait&&v.phase==='seated'&&v.view.dataset.opened){delete v.view.dataset.opened;$('drops').innerHTML=''}
+ const action=$('innAction')
+ action.hidden=v.phase==='entering'||v.phase==='opening'||(v.phase==='seated'&&!!wait)
+ action.disabled=!near
+ action.textContent=v.phase==='door'?'Knock on the door':'Open chest'
+ $('timer').textContent=!near?'Tavern out of reach':v.phase==='entering'?'A table awaits…':v.phase==='opening'?'Opening chest…':wait?'Next chest in '+clockText(wait):v.phase==='seated'?'Your chest is ready':''
 }
 setInterval(updateInn,1000)
+let visit=null
+function inInn(v){
+ return !!v&&visit===v&&active===v.site&&$('sheet').open&&$('innStage')===v.view
+}
 function innView(o){
- sound('inn')
- recoverAt=o;knocks=0
- show('The Golden Stag','<img class="interior" src="tavern.webp" alt="A glowing hearth and friendly innkeeper"><p id="resting"></p><p>“Welcome in, traveler. Knock on the sign for your bundle.”</p>',btn('<span id="timer">Knock for loot</span>','beginKnock()')+btn('Shop',"panel('shop')",''),esc(o.label||'Wayside tavern'))
+ recoverAt=o
+ const sheet=$('sheet')
+ show('The Golden Stag','','')
+ sheet.classList.add('duel','innScene')
+ $('content').innerHTML=`<div class="innBackdrop" style="background-image:url(tavern.webp)"></div>
+ <canvas id="innStage" aria-label="The Golden Stag tavern"></canvas>
+ <div class="innTitle"><small>${esc(o.label||'Wayside tavern')}</small><h2>The Golden Stag</h2><div id="resting"></div></div>
+ <div class="innMenu"><div id="drops" aria-live="polite"></div><div id="timer" role="status"></div>
+ <button class="primary" id="innAction" onclick="tapTavern()">Knock on the door</button>
+ <div class="innLinks"><button onclick="innPhoto()">Location</button><button onclick="panel('shop')">Shop</button><button onclick="hide()">Leave</button></div></div>`
+ const view=$('innStage')
+ visit={site:o,view,phase:'door',short:!window.realm.model||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
+ view.onclick=tapTavern
  updateInn()
+}
+function tapTavern(){
+ const v=visit
+ if(!inInn(v)||!inReach(v.site)||bossFor(v.site.id))return
+ if(v.phase==='seated')return openInnChest(v)
+ if(v.phase!=='door')return
+ v.phase='entering'
+ const data=v.view.dataset
+ if(!v.short)data.at=String(performance.now())
+ if(v.short)sound('knock')
+ else{
+  for(const delay of [.28,.545,.81])sound('knock',delay)
+  sound('door',.95)
+ }
+ updateInn()
+ setTimeout(()=>{
+  if(!inInn(v))return
+  v.phase='seated';data.seated='1'
+  sound('inn')
+  updateInn()
+  openInnChest(v)
+ },v.short?180:4160)
+}
+function openInnChest(v){
+ if(!inInn(v)||v.phase!=='seated'||cooldown(v.site.id)||!inReach(v.site)||bossFor(v.site.id))return
+ v.phase='opening'
+ $('drops').innerHTML=''
+ v.view.dataset.opened=String(performance.now()-(v.short?800:0))
+ sound('coin');updateInn()
+ setTimeout(()=>{
+  if(!inInn(v))return
+  v.phase='seated'
+  const loot=inReach(v.site)&&!bossFor(v.site.id)?rollLoot(v.site.id):[]
+  if(loot.length){sound('reward');$('drops').innerHTML=dropMarkup(loot)}
+  else delete v.view.dataset.opened
+  updateInn()
+ },v.short?50:650)
 }
 function imagery(o){
  const east=(o.gx/16384-.5)*40075016.686,north=(.5-o.gy/16384)*40075016.686
@@ -1363,19 +1415,18 @@ async function choosePhoto(input){
 }
 async function resetPhoto(){
  try{await localPhoto(active.id,null)}catch{}
- beginKnock()
+ innPhoto()
 }
 function fallbackPhoto(img){
  img.onerror=null;img.src='tavern.webp';$('photoSource').textContent='Tavern artwork · No aerial photo available'
 }
-function beginKnock(){
- const o=active
- if(!inReach(o)||bossFor(o.id))return visitSite(o)
- knocks=0
- const src=o.test?null:imagery(o)
- show('Knock for loot',`<p id="resting"></p><button id="knock" onclick="tapTavern()" aria-label="Knock on the tavern"><img referrerpolicy="no-referrer" id="shopPhoto" onerror="fallbackPhoto(this)" src="${src?.url||'tavern.webp'}" alt="Tavern location"><span id="percent">Tap to knock</span></button><div class="meter knockBar"><b id="fill" style="width:0%"></b></div><em id="photoSource">${src?'Aerial view · '+src.name:'Tavern artwork'}</em><label class="local">Use my storefront photo<input hidden type="file" accept="image/*" onchange="choosePhoto(this)"></label><button id="resetPhoto" hidden onclick="resetPhoto()">Remove photo</button><div id="drops"></div>`,btn('<span id="timer">Knock for loot</span>','beginKnock()','again')+btn('Inside','visitSite(active)',''),esc(o.label||'The Golden Stag'))
- updateInn()
- localPhoto(o.id).then(file=>{if(file&&active===o)setPhoto(file)}).catch(()=>{})
+function innPhoto(){
+ const o=active,src=o.test?null:imagery(o)
+ $('lootName').textContent=o.label||'The Golden Stag'
+ $('lootInfo').innerHTML=`<img referrerpolicy="no-referrer" id="shopPhoto" onerror="fallbackPhoto(this)" src="${src?.url||'tavern.webp'}" alt="Tavern location"><em id="photoSource">${src?'Aerial view · '+src.name:'Tavern artwork'}</em><label class="local">Use my storefront photo<input hidden type="file" accept="image/*" onchange="choosePhoto(this)"></label><button id="resetPhoto" hidden onclick="resetPhoto()">Remove photo</button>`
+ if(!$('lootDetail').open)$('lootDetail').showModal()
+ const img=$('shopPhoto')
+ localPhoto(o.id).then(file=>{if(file&&active===o&&img===$('shopPhoto'))setPhoto(file)}).catch(()=>{})
 }
 function tavernDrops(){
  const pool=['bandages','potions','ether','logs','ores','gems']
@@ -1425,20 +1476,7 @@ function dropMarkup(loot){
  }).join('')
 }
 
-function tapTavern(){
- const o=active
- if(!o||o.kind!=='inn'||!inReach(o)||bossFor(o.id)||cooldown(o.id)||knocks>=10)return
- knocks++;sound('knock')
- const img=$('shopPhoto')
- if(img.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)img.animate([{transform:'translateX(-5px) rotate(-1deg) scale(1.05)'},{transform:'translateX(5px) rotate(1deg) scale(1.05)'},{transform:'none'}],140)
- $('percent').textContent=$('fill').style.width=knocks*10+'%'
- if(knocks!==10)return
- sound('reward',.13)
- const loot=rollLoot(o.id)
- $('drops').innerHTML=dropMarkup(loot)
- $('knock').disabled=true
- updateInn()
-}
+
 
 let previousCycle=cycle()
 setInterval(()=>{
