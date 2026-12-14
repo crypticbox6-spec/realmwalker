@@ -495,9 +495,9 @@ function workHit(){
  h.hits++
  const done=h.hits===h.goal
  playTool(h,done)
- sound('strike',h.rock?.105:0)
- sound(h.rock?'mine':'chop',h.rock?.405:.245)
- if(done)sound(h.rock?'crumble':'timber',h.rock?.49:.32)
+ sound('strike',h.rock?.105:.178)
+ sound(h.rock?'mine':'chop',.405)
+ if(done)sound(h.rock?'crumble':'timber',.49)
  const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs'
  let xp
  if(done){
@@ -511,13 +511,13 @@ function workHit(){
   if(h!==harvest||!$('sheet').open)return
   $('workCount').textContent=h.hits+' / '+h.goal
   $('workBar').style.width=100*h.hits/h.goal+'%'
- },h.rock?405:225)
+ },405)
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
   if(!done){h.busy=false;$('workAction').disabled=false;return}
   harvest=null
   show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
- },h.rock?(done?990:720):(done?850:435))
+ },h.rock?(done?990:720):(done?1020:810))
 }
 function playTool(h,done=false){
  h.busy=true;$('workAction').disabled=true
@@ -1159,6 +1159,16 @@ function playMove(action){
  },reduced?650:down?1390:reply?1130:510)
 }
 
+function incomingDamage(f){
+ const base=(f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)
+ return Math.max(1,Math.round(base))*(f.turn%3===2?2:1)
+}
+function combatVitals(f){
+ const max=maxHP(),next=incomingDamage(f),lethal=next>=s.hp,low=s.hp<=max*.25
+ const warning=lethal?'Next hit lethal':low?'Low HP':''
+ const meter=(label,value,cap,detail)=>`<div class="battleMeter" role="meter" aria-label="Your ${label}" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${value}"><span style="width:${100*value/cap}%"></span><b>${label}</b><strong>${value} / ${cap}</strong><em>${detail}</em></div>`
+ return `<div class="heroStats battleVitals${warning?' danger':''}" id="heroStats">${meter('HP',s.hp,max,warning||s.role||'Adventurer')}${meter('Mana',s.mana,100,'')}</div>`
+}
 function duelView(f,note,warning){
  dismissRecovery()
  const again=!!note&&$('sheet').open&&$('arena')
@@ -1167,7 +1177,7 @@ function duelView(f,note,warning){
  const msg=note||(f.guard?'Counter ready · Double damage':warning?'Heavy attack coming · Brace now':'')
  const actions=f.training?moves(f):moves(f)+ '<div class="tactics">'+btn('Brace','fight(1)','',f.guard)+btn('Heal × '+s.potions,'fight(2)','',!s.potions||s.hp>=maxHP())+'</div>'
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
- const status='<div class="heroStats" id="heroStats"><b>'+ (s.role||'Adventurer')+'</b> · '+s.hp+' / '+maxHP()+' HP · '+s.mana+' MP</div>'
+ const status=combatVitals(f)
  const lower='<div class="commands" id="commands">'+status+'<div class="roundNote">'+msg+'</div>'+actions.replaceAll('fight(','playMove(')+'</div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
@@ -1232,7 +1242,8 @@ function fight(action,rolled){
  f.shots=(f.shots||0)+1
  f.hp-=damageOut;f.guard=false
  if(f.hp<=0)return victory(f)
- const damage=Math.max(1,Math.round((f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)))*(f.turn++%3===2?2:1)
+ const damage=incomingDamage(f)
+ f.turn++
  s.hp-=damage
  if(s.hp<=0){
   sound('defeat');s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
