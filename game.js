@@ -101,9 +101,10 @@ const effects=(()=>{
  let ctx,muted=false,variation=0
  const buffers=new Map(),playing=new Set()
  try{muted=localStorage.getItem(pref)==='1'}catch{}
- const controls=['mapSound','panelSound'].map($).filter(Boolean)
+ const soundButton=$('mapSound')
  function sync(){
-  for(const b of controls){
+  if(soundButton){
+   const b=soundButton
    b.hidden=!Audio
    b.setAttribute?.('aria-label',muted?'Enable sound effects':'Mute sound effects')
    b.setAttribute?.('aria-pressed',String(!muted))
@@ -155,7 +156,7 @@ const effects=(()=>{
   document.addEventListener('click',e=>{
    if(e.target.closest?.('footer nav button,.tabs button,.skillTile,.slot,.inspectDrop')&&!e.target.closest('button:disabled'))play('menu')
   },true)
-  for(const b of controls)b.addEventListener('click',toggle)
+  soundButton?.addEventListener('click',toggle)
  }
  sync()
  return {play,stop}
