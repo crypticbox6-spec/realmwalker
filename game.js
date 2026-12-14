@@ -902,7 +902,7 @@ function moves(f){
   const info='Restores '+n+(mana?' MP.':' HP.')+(full?' Already full.':'')
   return `<button class="quickUse" data-use="${k}" data-title="${label} × ${s[k]}" data-info="${info}" aria-label="${label} × ${s[k]}. ${info}" aria-disabled="${full}">${art(icon)}<b>${s[k]}</b></button>`
  }).join('')
- return (supplies?'<div id="quickItems" aria-label="Combat supplies">'+supplies+'</div>':'')+'<div class="actionBar">'+special+brace+'</div>'
+ return '<div class="actionBar">'+special+brace+'</div>'+(supplies?'<div id="quickItems" aria-label="Combat supplies">'+supplies+'</div>':'')
 }
 function bindCombatKey(button,tip){
  let timer,pointer,x,y,skip=false
