@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="63"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="64"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -737,6 +737,16 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  #commands .actionBar{gap:5px}
  #commands #combatTip{right:50%;top:50%;width:46%}
 }
+
+.art.tierArt{background-image:url(tiers.webp);background-size:500% 500%;background-repeat:no-repeat}
+.art.plateArt{background-image:url(plates.webp);background-size:300% 100%;background-repeat:no-repeat}
+.plate73{filter:hue-rotate(82deg)}.plate74{filter:hue-rotate(180deg)}
+.tierLevel{color:var(--champagne);font-size:12px;white-space:nowrap}
+.tierLevel.locked{color:#9cafbc}
+footer nav{grid-template-columns:repeat(6,minmax(0,1fr))}
+footer nav button{font-size:clamp(9px,2.55cqw,12px)}
+footer nav .art{max-width:84%}
+.skillTile em{font-size:10px;overflow-wrap:anywhere}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -749,7 +759,7 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 <div id="saveWarning" hidden>Storage unavailable. This session won't save.</div>
 <footer><div id="coach" hidden role="status"><b id="coachTitle"></b><span id="coachText"></span><button hidden id="retryTraining" onclick="retryTraining()">Retry GPS</button></div>
 
-<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
+<nav><button onclick="panel('bag')"><span class="art" style="background-position:0% 0%"></span>Backpack</button><button onclick="panel('skills')"><span class="art" style="background-position:33.333333333333336% 0%"></span>Skills</button><button onclick="character()"><span class="art" style="background-position:66.66666666666667% 0%"></span>Character</button><button onclick="panel('shop')"><span class="art" style="background-position:100% 0%"></span>Shop</button><button onclick="journal()"><span class="art questArt"></span><b hidden id="questBadge">!</b>Quests</button><button onclick="workshop()"><span class="art skillArt" style="background-position:50% 100%"></span>Crafting</button></nav></footer><div id="credit"><a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://www.arcgis.com/home/item.html?id=f40326b0dea54330ae39584012807126">Microsoft / Esri</a><a hidden id="county" href="https://jcportal.jacksoncountyor.gov/server/rest/services/Property/Building_Footprints/MapServer"> · Jackson Co.</a></div>
 </main>
 <dialog id="sheet"><button type="button" id="panelBack" onclick="menuBack()" aria-label="Back" hidden>←</button><button id="close" aria-label="Close" onclick="closePanel()">×</button><small id="sheetTag"></small><div id="content"></div>
 <div id="recovery" role="status" hidden>
@@ -758,5 +768,5 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=63"></script><script src="game.js?v=63"></script>
+<script src="map.js?v=64"></script><script src="game.js?v=64"></script>
 </html>

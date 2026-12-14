@@ -185,16 +185,38 @@ s.look.tint??='#49291b'
 s.look.beard??='Clean-shaven'
 let lastFix=0,session=0,watch=null,anchor=null,statusText='',page='',active=null,accuracyM=Infinity,arrival=''
 const live=()=>watch!==null
-const lvl=x=>Math.min(100,1+Math.floor(x/100))
-const level=()=>lvl(s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0))
+
+const thresholds=[0,0]
+for(let l=1;l<100;l++)thresholds.push(thresholds[l]+Math.round(100*2**(Math.max(0,l-4)/7)))
+function lvl(x){
+ let lo=1,hi=100
+ while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(x>=thresholds[mid])lo=mid;else hi=mid-1}
+ return lo
+}
+const totalXP=()=>s.pastCombat+skills.reduce((sum,[k])=>sum+s[k],0)
+const level=()=>lvl(totalXP()+(s.levelCredit||0))
+function xpBar(x){
+ const n=lvl(x)
+ return n===100?bar(1,1):bar(x-thresholds[n],thresholds[n+1]-thresholds[n])
+}
+function nextXP(x){
+ const n=lvl(x)
+ return n===100?'Max level':(thresholds[n+1]-x).toLocaleString()+' XP to Lv '+(n+1)
+}
+
 const maxHP=()=>100+(level()-1)*5
 window.wardenGear=()=>draft?{...draft,role:s.role,head:previewGear?s.head:0,body:previewGear?s.body:0}:{...s.look,role:s.role,head:s.head,body:s.body,weapon:s.weapon}
-const armor=()=>(s.head===1?2:0)+s.body*4
+const plates=['','armor','pineMail','sunPlate','tidePlate','duskPlate','emberPlate']
+const defenses=[0,4,6,9,13,18,24]
+const armor=()=>(s.head===1?2:0)+defenses[s.body||0]
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const kitCells={2:5,15:6,33:8,34:7,36:9,37:10,38:11}
 const gearArt=(cell,cls='',color='')=>'<span aria-hidden="true" class="art kitArt '+cls+(color?' dyed':'')+'" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%;'+(color?'--dye:'+color:'')+'"></span>'
-const art=(i,cls='')=>[12,39,40].includes(i)?'<span aria-hidden="true" class="art cookArt '+cls+'" style="background-position:'+(i===12?0:i===39?50:100)+'% 50%"></span>':kitCells[i]!==undefined?gearArt(kitCells[i],cls):i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
+const art=(i,cls='')=>
+ i>=70?'<span aria-hidden="true" class="art plateArt plate'+i+' '+cls+'" style="background-position:'+Math.min(2,i-70)*50+'% 50%"></span>':
+ i>=41?'<span aria-hidden="true" class="art tierArt '+cls+'" style="background-position:'+(i-41)%5*25+'% '+Math.floor((i-41)/5)*25+'%"></span>':
+ [12,39,40].includes(i)?'<span aria-hidden="true" class="art cookArt '+cls+'" style="background-position:'+(i===12?0:i===39?50:100)+'% 50%"></span>':kitCells[i]!==undefined?gearArt(kitCells[i],cls):i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
@@ -436,7 +458,7 @@ const items={
 }
 const skills=[
  ['combat',20,'Combat','Win fights to gain Combat XP. A mentor will find you at Combat level 5.'],
- ['wood',23,'Woodcutting','Chop oaks that appear while walking or visit an enchanted forest.'],
+ ['wood',23,'Woodcutting','Chop trees that appear while walking or visit an enchanted forest.'],
  ['fishing',24,'Fishing','Cast once per trout. When the bobber dips and glows green, tap to reel in. After the last catch, a new spot appears elsewhere on the same water after five minutes.'],
  ['travel',25,'Exploration','Explore on foot with GPS enabled.'],
  ['bossing',26,'Bossing','Defeat tavern bosses to gain XP and bonus boss damage.'],
@@ -445,6 +467,65 @@ const skills=[
  ['camping',29,'Camping','Light a fire with 10 Big Logs.'],
  ['cooking',40,'Cooking','Cook Raw River Trout at your campfire to make food that restores 20 HP.']
 ]
+// The first four levels keep their old costs for the class tutorial.
+if(!s.curve){
+ const convert=x=>{
+  const n=Math.min(100,1+Math.floor(x/100))
+  return n===100?thresholds[100]+x-9900:thresholds[n]+Math.floor((thresholds[n+1]-thresholds[n])*(x%100)/100)
+ }
+ const total=convert(totalXP())
+ for(const [k] of skills)s[k]=convert(s[k])
+ // Keep the old overall character level even when XP was split between skills.
+ s.levelCredit=total-totalXP()
+ s.curve=1
+}
+const gates=[1,10,20,35,55,80]
+const catches=['fish','bass','salmon','rockfish','tuna','moonfin']
+const meals=['cooked','grilledBass','grilledSalmon','grilledRockfish','grilledTuna','grilledMoonfin']
+const metals=['ores','silverOre','goldOre','tideOre','amethyst','emberOre']
+const woods=['logs','pine','willow','maple','frostCedar','starwood']
+const species=['River Trout','Bass','Salmon','Rockfish','Tuna','Moonfin']
+const treeNames=['Ancient oak','Pine','Golden willow','Red maple','Frost cedar','Starwood']
+const oreNames=['Iron','Silver','Gold','Tide crystal','Amethyst','Emberstone']
+const plateNames=['Warden plate','Pineguard mail','Sun plate','Tide plate','Dusk plate','Ember plate']
+const fishHP=[20,27,35,45,60,85],fishXP=[15,30,55,95,165,290]
+const woodXP=[18,35,60,110,190,335],oreXP=[22,40,70,125,215,380]
+for(let i=1;i<gates.length;i++){
+ const price=[0,15,25,45,80,140][i]
+ items[catches[i]]=[40+i,'Raw '+species[i],price]
+ items[meals[i]]=[45+i,'Cooked '+species[i],price+6]
+ items[metals[i]]=[50+i,oreNames[i]+' ore',price*2]
+ items[woods[i]]=[60+i,treeNames[i]+' logs',price]
+ items[plates[i+1]]=[69+i,plateNames[i],price*16]
+}
+for(const key of Object.keys(items))s[key]??=0
+// Newly unlocked materials are common while lower tiers remain available.
+const tierOf=(skill,roll=Math.random())=>{
+ const top=gates.filter(g=>g<=lvl(s[skill])).length-1
+ return !top||roll<.45?top:Math.min(top-1,Math.floor((roll-.45)*top/.55))
+}
+function nodeTier(o){
+ if(o.training)return 0
+ const skill=o.kind==='rock'?'mining':'wood'
+ if(o.tier===undefined||!(gates[o.tier]<=lvl(s[skill])))o.tier=tierOf(skill)
+ return o.tier
+}
+window.nodeTier=nodeTier
+function newResource(skill,earned){
+ const n=lvl(s[skill]),i=gates.indexOf(n)
+ if(i<=0||lvl(s[skill]-earned)===n)return ''
+ return ' · Unlocked '+({fishing:species,wood:treeNames,mining:oreNames})[skill][i]
+}
+function unlocks(k){
+ const list={wood:woods,mining:metals,fishing:catches,cooking:meals}[k]
+ if(!list)return ''
+ return list.map((key,i)=>{
+  const gate=gates[i],locked=k!=='cooking'&&lvl(s[k])<gate
+  const icon=k==='wood'&&i?55+i:items[key][0]
+  const reward=k==='cooking'?fishHP[i]+' HP':({wood:woodXP,mining:oreXP,fishing:fishXP})[k][i]+' XP'
+  return row(icon,k==='wood'?treeNames[i]:items[key][1],reward,'<b class="tierLevel '+(locked?'locked':'')+'">'+(k==='cooking'?'× '+s[key]:'Lv '+gate)+'</b>')
+ }).join('')
+}
 const quests=[
  ['trail','First steps','Walk 100 m',5,100,20],
  ['timber','Timber for the inn','Chop 3 trees',3,3,25],
@@ -477,17 +558,22 @@ function claimQuest(id){
 }
 const recipes=[
  ['bandages',{pelts:1},15],['potions',{fish:1,logs:1},20],['ether',{gems:1},25],
- ['helm',{ores:3,logs:1},40],['armor',{ores:6,pelts:2},65]
+ ['helm',{ores:3,logs:1},40],['armor',{ores:6,pelts:2},65],
+ ...gates.slice(1).map((g,i)=>[plates[i+2],{[metals[i+1]]:6,[woods[i+1]]:3,pelts:2},100*(i+1),g])
 ]
-function canMake([k,needs]){
- return !(['armor','helm'].includes(k)&&s[k])&&Object.entries(needs).every(([key,n])=>s[key]>=n)
+const uniqueGear=k=>plates.includes(k)||k==='helm'
+function canMake([k,needs,xp,gate=1]){
+ return lvl(s.craft)>=gate&&!(['armor','helm'].includes(k)&&s[k])&&Object.entries(needs).every(([key,n])=>s[key]>=n)
 }
 function workshop(msg=''){
  enterMenu('workshop',workshop)
- show('Crafting',notice(msg)+recipes.map((r,i)=>{
-  const [k,needs]=r
-  return row(items[k][0],items[k][1],Object.entries(needs).map(([key,n])=>items[key][1]+' '+s[key]+'/'+n).join(' · '),btn(['helm','armor'].includes(k)&&s[k]?'Owned':'Make','makeItem('+i+')','buy',!canMake(r)))
- }).join(''),btn('Skills',"panel('skills')",''),'Level '+lvl(s.craft)+' · '+s.craft+' XP')
+ const rows=recipes.map(([k,needs,xp,gate=1],i)=>{
+  const def=plates.includes(k)?defenses[plates.indexOf(k)]:k==='helm'?2:0
+  const details='Lv '+gate+(def?' · +'+def+' defense':'')+' · '+skillXP('craft',xp)+' XP<br>'+Object.entries(needs).map(([key,n])=>items[key][1]+' '+s[key]+'/'+n).join('<br>')
+  const label=['armor','helm'].includes(k)&&s[k]?'Owned':lvl(s.craft)<gate?'Locked':'Make'
+  return row(items[k][0],items[k][1],details,btn(label,'makeItem('+i+')','buy',!canMake(recipes[i])))
+ })
+ show('Crafting',notice(msg)+xpBar(s.craft)+'<p>'+nextXP(s.craft)+'</p><h3>Equipment</h3>'+rows.slice(3).join('')+'<h3>Supplies</h3>'+rows.slice(0,3).join(''),btn('Backpack',"panel('bag')",''),'Level '+lvl(s.craft)+' · '+s.craft+' XP')
 }
 function makeItem(i){
  const recipe=recipes[i]
@@ -500,17 +586,17 @@ function makeItem(i){
 function skillInfo(index){
  if(skills[index][0]==='cooking'){
   enterMenu('skillInfo',()=>skillInfo(index))
-  return show('Cooking',art(40,'large')+bar(lvl(s.cooking)===100?100:s.cooking%100,100)+'<p>'+skills[index][3]+'</p>'+row(12,'Raw River Trout × '+s.fish,'One fish per serving')+row(39,'Cooked River Trout × '+s.cooked,'+'+cookXP()+' Cooking XP per serving'),btn('Campfire','campPanel()'),'Level '+lvl(s.cooking)+' · '+s.cooking+' XP')
+  return show('Cooking',xpBar(s.cooking)+'<p>'+nextXP(s.cooking)+'</p><p>Cook your catch over a campfire. Each fish makes one meal.</p>'+unlocks('cooking'),btn('Campfire','campPanel()'),'Level '+lvl(s.cooking)+' · '+s.cooking+' XP')
  }
  if(skills[index][0]==='camping')return campPanel()
  if(skills[index][0]==='craft')return workshop()
  enterMenu('skillInfo',()=>skillInfo(index))
  const [k,i,n,help]=skills[index]
- show(n,art(i,'large')+bar(lvl(s[k])===100?100:s[k]%100,100)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
+ show(n,art(i,'large')+xpBar(s[k])+'<p>'+nextXP(s[k])+'</p>'+unlocks(k)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
 }
 function skillPanel(){
  enterMenu('skillPanel',skillPanel)
- show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+bar(lvl(s[k])===100?100:s[k]%100,100)+'<em>'+s[k]+' XP</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
+ show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+xpBar(s[k])+'<em>'+nextXP(s[k])+'</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
 }
 let harvest=null
 function zoomNode(o){
@@ -518,13 +604,18 @@ function zoomNode(o){
  const rock=o.kind==='rock',fish=o.kind==='fish',skill=fish?'fishing':rock?'mining':'wood'
  if(!inReach(o)||!o.training&&!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
  const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
- harvest={o,rock,fish,skill,hits:0,goal}
+ const tier=fish?0:nodeTier(o)
+ harvest={o,rock,fish,skill,hits:0,goal,tier}
  if(fish&&retiredPool(o))return show('The fish have moved','<p>Check Nearby for another fishing spot.</p>',btn('Nearby','nearbyPanel()'))
- if(fish)harvest.stock=o.training?{size:1,left:1}:fishingStock(o)
- const name=fish?'Fishing waters':rock?'Iron outcrop':'Ancient oak',action=fish?'Cast line':rock?'Mine':'Chop'
+ if(fish){
+  const stock=harvest.stock=o.training?{size:1,left:1}:fishingStock(o)
+  stock.types??=Array.from({length:stock.size},()=>o.training?0:tierOf('fishing'))
+  draw()
+ }
+ const name=fish?'Fishing waters':(rock?oreNames[tier]+' outcrop':treeNames[tier])+' · Lv '+gates[tier],action=fish?'Cast line':rock?'Mine':'Chop'
  const scene=window.realm.model
-  ? '<canvas id="arena" data-job="'+skill+'" width="540" height="720" '+(fish?'onclick="workHit()" ':'')+'aria-label="'+name+'"></canvas>'
-  : fish?'<button class="art fieldFallback" onclick="workHit()" aria-label="Cast line">'+art(12,'large')+'</button>':'<div class="art fieldFallback">'+art(rock?28:23,'large')+'</div>'
+  ? '<canvas id="arena" data-job="'+skill+'" data-tier="'+tier+'" width="540" height="720" '+(fish?'onclick="workHit()" ':'')+'aria-label="'+name+'"></canvas>'
+  : fish?'<button class="art fieldFallback" onclick="workHit()" aria-label="Cast line">'+art(12,'large')+'</button>':'<div class="art fieldFallback">'+art(tier?(rock?50:55)+tier:rock?28:23,'large')+'</div>'
  const tap=fish?'':'<button id="harvestTap" aria-label="'+action+' '+name+'" onclick="workHit()"></button>'
  const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':(o.training?'Tap anywhere · ':'')+'0 / '+goal)+'</span></div>'
  const fishing=fish?'<div id="workNote" role="status" class="heroStats"></div><button class="primary" id="workAction" onclick="workHit()">Cast line</button>':''
@@ -551,11 +642,12 @@ function workHit(){
  sound('strike',h.rock?.105:.178)
  sound(h.rock?'mine':'chop',.405)
  if(done)sound(h.rock?'crumble':'timber',.49)
- const count=1+Math.floor(lvl(s[h.skill])/10),k=h.rock?'ores':'logs'
+ const count=1+Math.floor(lvl(s[h.skill])/10),k=(h.rock?metals:woods)[h.tier]
  let xp
  if(done){
   if(!h.o.training&&h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
-  xp=gain(h.skill,h.rock?22:18)
+  xp=gain(h.skill,(h.rock?oreXP:woodXP)[h.tier])
+  if(h.o.kind==='forest')delete h.o.tier
   if(!h.rock)s.bigLogs++
   if(h.o.training)s.lesson=h.rock?'bag':s.tally.angler?'rock':'fish'
   progress(h.rock?'ore':'timber');s[k]+=count;draw()
@@ -569,7 +661,7 @@ function workHit(){
   if(h!==harvest||!$('sheet').open)return
   if(!done){h.busy=false;$('harvestTap').disabled=false;return}
   harvest=null
-  const recap=()=>show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
+  const recap=()=>show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP'+newResource(h.skill,xp)+'</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
   enterMenu('site',recap)
   recap()
  },h.rock?(done?990:720):(done?1020:810))
@@ -592,7 +684,7 @@ function grantClassWeapon(){
  return k
 }
 function worn(k){
- return s.weapon===k||s.head===k||k==='helm'&&s.head===1||k==='armor'&&!!s.body
+ return s.weapon===k||s.head===k||k==='helm'&&s.head===1||k===plates[s.body]
 }
 const outfitCells={scarf:0,cape:1,belt:2,boots:3,trousers:4,chest:5,head:6,weapon:9}
 function equipmentView(){
@@ -605,7 +697,7 @@ function equipmentView(){
   const title=base?label:empty?'Empty':items[itemKey][1]
   return '<div class="wearSlot '+(base?'cloth':empty?'vacant':'worn')+'" aria-label="'+label+' · '+title+'">'+image+'<span>'+label+'</span>'+(base?'':'<strong>'+title+'</strong>')+'</div>'
  }
- const left=slot('Head','head',s.head===1?'helm':s.head)+slot('Scarf','scarf')+slot('Chest','chest',s.body?'armor':'')+slot('Weapon','weapon',s.weapon)
+ const left=slot('Head','head',s.head===1?'helm':s.head)+slot('Scarf','scarf')+slot('Chest','chest',plates[s.body])+slot('Weapon','weapon',s.weapon)
  const right=slot('Cape','cape')+slot('Belt','belt')+slot('Pants','trousers')+slot('Boots','boots')
  const rack='<div class="loadout"><div>'+left+'</div><div class="wearModel">'+model()+'</div><div>'+right+'</div></div>'
  const next=lesson?btn('Find the shop',"lessonNext('supplies')"):btn('Backpack',"panel('bag')")+btn('Character','character()','')
@@ -651,7 +743,7 @@ function panel(id,msg=''){
   if(id==='market'){
    body='<p>Sell supplies and spare gear. Equipped items stay with you.</p>'
    for(const [k,[i,n,c]] of Object.entries(items)){
-    if(!c||(!s[k]&&(hatClass[k]||starters[k])))continue
+    if(!c||(!s[k]&&(hatClass[k]||starters[k]||i>=41)))continue
     const count=sellable(k),kept=count<s[k]
     body+=row(i,n+' × '+s[k],(hatClass[k]?hatClass[k]+' only · ':'')+gold(c)+' each'+(kept?' · 1 equipped':''),btn(kept?(count?'Sell '+count:'Equipped'):'Sell all',"sell('"+k+"')",'buy',!count))
    }
@@ -682,7 +774,7 @@ function buy(k){
  draw();panel('shop',items[k][1]+' added to your backpack.')
 }
 function sellable(k){
- return Math.max(0,s[k]-Number(s.head===k||s.weapon===k))
+ return Math.max(0,s[k]-Number(worn(k)))
 }
 function sell(k,one=false){
  if(s.lesson||!items[k]?.[2])return
@@ -712,7 +804,7 @@ function goblinLoot(random=Math.random){
 
 function equip(k){
  if(!s[k])return
- if(k==='armor')s.body=s.body?0:1
+ if(plates.includes(k))s.body=worn(k)?0:plates.indexOf(k)
  else if(k==='helm'||goblinHats.includes(k)){
   if(k!=='helm'&&hatClass[k]!==s.role)return
   const id=k==='helm'?1:k
@@ -731,13 +823,13 @@ function item(k){
  }
 
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
- if(k==='fish')return show(items.fish[1],art(12,'large')+'<p>Owned × '+s.fish+'<br>'+lootNotes.fish+'</p>',btn('Campfire','campPanel()')+btn('Market',"panel('market')",''))
+ if(catches.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>Cook at a campfire to restore '+fishHP[catches.indexOf(k)]+' HP per meal.'+'</p>',btn('Campfire','campPanel()')+btn('Market',"panel('market')",''))
  if(k==='bigLogs')return campPanel()
- const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=k==='helm'||k==='armor'
- show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+4 defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
+ const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=uniqueGear(k)
+ show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+'+defenses[plates.indexOf(k)]+' defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
 
-const restores={cooked:20,bandages:20,potions:45,ether:40}
+const restores={...Object.fromEntries(meals.map((key,i)=>[key,fishHP[i]])),bandages:20,potions:45,ether:40}
 let recoveryRun=0
 function dismissRecovery(){
  recoveryRun++
@@ -854,7 +946,7 @@ function customize(){
  const styles=Object.entries(fields).map(([k,label])=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+label+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+(k==='gender'&&!styleOptions.gender.includes(draft.gender)?'<option disabled hidden selected>Choose</option>':'')+styleOptions[k].map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')
  const labels={tunic:'Tunic',trousers:'Trousers',boots:'Boots',gloves:'Gloves',belt:'Belt',scarf:'Scarf',cape:'Cape',pack:'Backpack',trim:'Trim'}
  if(s.head){const k=s.head===1?'helm':s.head;labels[k]=items[k][1]}
- if(s.body)labels.armor='Warden plate'
+ if(s.body)labels.armor=items[plates[s.body]][1]
  const defaults=outfitDefaults()
  const colors=Object.entries(labels).map(([k,label])=>picker(k,label,validDye(draft.colors[k])?draft.colors[k]:defaults[k])).join('')
  const preview='<div class="dyePreview">'+model()+'<div class="lookModes"><button id="faceMode" onclick="toggleFace(this)">Show full body</button>'+((s.head||s.body)?'<button id="gearMode" onclick="setGearView(!previewGear)">Show gear</button>':'')+'</div></div>'
@@ -1015,7 +1107,7 @@ function bossFor(id){
 }
 const validFix=()=>live()&&lastFix>0&&accuracyM<=25&&Date.now()-lastFix<90000
 const inReach=o=>o.training?o.kind===s.lesson:validFix()&&window.realm.range(o)<=65
-function siteName(o){return o.kind==='camp'?'Your campfire': o.kind==='tree'?'Ancient oak':o.kind==='rock'?'Iron outcrop': o.kind==='inn'?'The Golden Stag':o.kind==='fish'?'Fishing waters':'Enchanted forest'}
+function siteName(o){return o.kind==='camp'?'Your campfire': o.kind==='tree'?treeNames[nodeTier(o)]:o.kind==='rock'?oreNames[nodeTier(o)]+' outcrop': o.kind==='inn'?'The Golden Stag':o.kind==='fish'?'Fishing waters':'Enchanted forest'}
 let siteList=[]
 function onSites(list,scouting){
  if(s.lesson)return
@@ -1037,7 +1129,7 @@ function nearbyPanel(){
   const detail=Math.round(window.realm.range(o))+' m'+(o.label?' · '+esc(o.label):'')
   const actions=btn('View','focusSite('+i+',false)','buy')+btn('Track','focusSite('+i+',true)','buy')
   const access=inReach(o)||o.kind==='camp'?btn('Open','visitSite(siteList['+i+'])','buy'):''
-  return row(o.kind==='camp'?29:o.kind==='rock'?28:o.kind==='tree'?23:boss?boss.icon:o.kind==='inn'?7:o.kind==='fish'?12:11,label,detail,'<span class="directions">'+actions+access+'</span>')
+  return row(o.kind==='camp'?29:o.kind==='rock'?(nodeTier(o)?50+o.tier:28):o.kind==='tree'?(nodeTier(o)?55+o.tier:23):boss?boss.icon:o.kind==='inn'?7:o.kind==='fish'?12:11,label,detail,'<span class="directions">'+actions+access+'</span>')
  }).join('')
  show('Nearby',(s.foe?btn(s.foe.name+' · Lv '+s.foe.level,'battle()'):'')+setup+(list||'<p>Explore to discover shops, parks and water.</p>')+'<em>Turquoise trails follow mapped streets toward the destination. Use public paths and check crossings. A bearing alone shows direction.</em>',btn('Map guide','mapInfo()'),'Within the map area')
 }
@@ -1110,6 +1202,7 @@ function fishingPhase(h,phase,note){
  const a=$('arena'),button=$('workAction'),stock=h.stock
  if(a?.dataset){
   a.dataset.phase=phase
+  a.dataset.types=stock.types.join('')
   a.dataset.stock=String(stock.left)
   a.dataset.at=performance.now()
  }
@@ -1117,7 +1210,7 @@ function fishingPhase(h,phase,note){
  button.classList.toggle('bite',phase==='bite')
  button.textContent={idle:stock.left===stock.size?'Cast line':'Cast again',waiting:'Waiting for a bite…',bite:'Reel in!',reeling:'Reeling in…',empty:'No fish left'}[phase]
  $('workNote').textContent=note
- $('workCount').textContent=stock.left+' fish left · '+s.fish+' in backpack'
+ $('workCount').textContent=stock.left+' fish left · '+catches.reduce((n,k)=>n+s[k],0)+' raw in bag'
  $('workBar').style.width=100*stock.left/stock.size+'%'
 }
 function gather(){
@@ -1141,11 +1234,12 @@ function gather(){
   h.stock.point=window.realm.drainFishingSpot?.(h.o)
   wakePool(h.o.id,h.stock.refill)
  }
- s.fish++;progress('angler',1);const xp=gain('fishing',15);draw()
+ const tier=h.stock.types[h.stock.left],key=catches[tier]
+ s[key]++;progress('angler',1);const xp=gain('fishing',fishXP[tier]);draw()
  fishingPhase(h,'reeling','On the hook!')
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
-  fishingPhase(h,h.stock.left?'idle':'empty','+1 Raw River Trout · +'+xp+' XP')
+  fishingPhase(h,h.stock.left?'idle':'empty','+1 '+items[key][1]+' · +'+xp+' XP'+newResource('fishing',xp))
   if(!h.stock.left)setTimeout(()=>{if(h===harvest&&$('sheet').open)hide()},1550)
  },1150)
 }
@@ -1183,20 +1277,24 @@ function toggleLure(){
  camp.lure=!camp.lure
  rememberCamp();window.realm.repaint();campPanel()
 }
-const cookXP=()=>skillXP('cooking',15)
-function cookTrout(all=false){
- if(!campingHere()||!s.fish)return campPanel()
- const count=all?s.fish:1,xp=cookXP()*count
- s.fish-=count;s.cooked+=count;s.cooking+=xp
+const cookXP=i=>skillXP('cooking',fishXP[i])
+function cookFish(i,all=false){
+ const key=catches[i],meal=meals[i]
+ if(!campingHere()||!key||!s[key])return campPanel()
+ const count=all?s[key]:1,xp=cookXP(i)*count
+ s[key]-=count;s[meal]+=count;s.cooking+=xp
  sound('reward');draw()
- campPanel('+'+count+' Cooked River Trout · +'+xp+' Cooking XP')
+ campPanel('+'+count+' '+items[meal][1]+' · +'+xp+' Cooking XP')
 }
 function campKitchen(){
- return '<section class="campKitchen"><strong>Cooking · Lv '+lvl(s.cooking)+' · '+s.cooking+' XP</strong>'+
- row(12,'Raw River Trout × '+s.fish,'+'+cookXP()+' Cooking XP each')+
- row(39,'Cooked River Trout × '+s.cooked,'Restores 20 HP each')+
- '<div class="tabs"><button id="cookOne" class="primary" onclick="cookTrout()">Cook 1</button><button id="cookAll" onclick="cookTrout(true)">Cook all ('+s.fish+')</button></div>'+
- (!s.fish?'<em>Catch a river trout or find one in goblin loot.</em>':'')+'</section>'
+ const available=catches.map((k,i)=>s[k]?i:-1).filter(i=>i>=0)
+ return '<section class="campKitchen"><strong>Cooking · Lv '+lvl(s.cooking)+' · '+nextXP(s.cooking)+'</strong>'+
+ (available.length?available:[0]).map(i=>{
+  const n=s[catches[i]]
+  return row(items[catches[i]][0],items[catches[i]][1]+' × '+n,'+'+cookXP(i)+' Cooking XP each')+
+   row(items[meals[i]][0],items[meals[i]][1]+' × '+s[meals[i]],'Restores '+fishHP[i]+' HP each')+
+   '<div class="tabs">'+btn('Cook 1','cookFish('+i+')','primary cookOne',!n||!campingHere())+btn('Cook all ('+n+')','cookFish('+i+',true)','cookAll',n<2||!campingHere())+'</div>'
+ }).join('')+(!available.length?'<em>Catch a fish or find one in goblin loot.</em>':'')+'</section>'
 }
 function campPanel(msg=''){
  enterMenu('campPanel',campPanel)
@@ -1221,8 +1319,12 @@ function updateCampPanel(){
  const near=campingHere()
  $('campTime').textContent=clockText(fire.expires-Date.now())+' left · Lure '+(fire.lure?(near?'on':'paused'):'off')
  $('campInfo').textContent=near?(engaged()?'Recovery paused during combat':s.hp+' / '+maxHP()+' HP · '+s.mana+' / 100 MP'):'Return within 65 m with GPS active.'
- $('cookOne').disabled=!near||!s.fish
- $('cookAll').disabled=!near||s.fish<2
+ const visible=catches.filter(k=>s[k])
+ document.querySelectorAll('.campKitchen .tabs').forEach((el,i)=>{
+  const count=s[visible[i]]||0
+  el.children[0].disabled=!near||!count
+  el.children[1].disabled=!near||count<2
+ })
  $('lure').disabled=!near
  $('lure').textContent=fire.lure?'Turn lure off':'Turn lure on'
  $('campFight').disabled=!s.foe
