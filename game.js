@@ -282,6 +282,7 @@ setInterval(refreshDay,10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
 
 function draw(){
+ if(oneOnly(s.craftPin)&&s[s.craftPin])s.craftPin=''
  if(s.lesson)mapHint()
  syncDay();drawSteps()
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
@@ -291,6 +292,8 @@ function draw(){
  $('coins').textContent=gold(s.gold)+' · '+s.mana+' MP';$('mp').style.width=s.mana+'%'
  if(s.foe?.boss&&s.foe.slot!==cycle())s.foe=null
  $('mentor').hidden=!classQuest()
+ const tracked=pinnedRecipe()
+ $('craftBadge').hidden=tracked<0||!canMake(recipes[tracked])
  $('questBadge').hidden=!classQuest()&&!quests.some(ready)
  const f=s.foe
  window.realm?.foe?.(f?.boss?null:f?.icon,f?.serial,f?.boss?f.id:null)
@@ -559,29 +562,105 @@ function claimQuest(id){
 const recipes=[
  ['bandages',{pelts:1},15],['potions',{fish:1,logs:1},20],['ether',{gems:1},25],
  ['helm',{ores:3,logs:1},40],['armor',{ores:6,pelts:2},65],
- ...gates.slice(1).map((g,i)=>[plates[i+2],{[metals[i+1]]:6,[woods[i+1]]:3,pelts:2},100*(i+1),g])
+ ...gates.slice(1).map((g,i)=>[plates[i+2],{[metals[i+1]]:6,[woods[i+1]]:3,pelts:2},100*(i+1),g]),
+ ['woodHelm',{logs:6,ores:1},45,3],['wizardHat',{pelts:2,gems:1},45,3],['leatherHelm',{pelts:3,logs:1},45,3]
 ]
 const uniqueGear=k=>plates.includes(k)||k==='helm'
-function canMake([k,needs,xp,gate=1]){
- return lvl(s.craft)>=gate&&!(['armor','helm'].includes(k)&&s[k])&&Object.entries(needs).every(([key,n])=>s[key]>=n)
+const oneOnly=k=>k==='helm'||k==='armor'
+const pinnedRecipe=()=>recipes.findIndex(([k])=>k===s.craftPin)
+const recipeLevel=i=>recipes[i][3]||1
+function craftLimit([k,needs,xp,gate=1]){
+ if(lvl(s.craft)<gate||oneOnly(k)&&s[k])return 0
+ return Math.min(oneOnly(k)?1:Infinity,...Object.entries(needs).map(([key,n])=>Math.floor(s[key]/n)))
 }
-function workshop(msg=''){
- enterMenu('workshop',workshop)
- const rows=recipes.map(([k,needs,xp,gate=1],i)=>{
-  const def=plates.includes(k)?defenses[plates.indexOf(k)]:k==='helm'?2:0
-  const details='Lv '+gate+(def?' · +'+def+' defense':'')+' · '+skillXP('craft',xp)+' XP<br>'+Object.entries(needs).map(([key,n])=>items[key][1]+' '+s[key]+'/'+n).join('<br>')
-  const label=['armor','helm'].includes(k)&&s[k]?'Owned':lvl(s.craft)<gate?'Locked':'Make'
-  return row(items[k][0],items[k][1],details,btn(label,'makeItem('+i+')','buy',!canMake(recipes[i])))
- })
- show('Crafting',notice(msg)+xpBar(s.craft)+'<p>'+nextXP(s.craft)+'</p><h3>Equipment</h3>'+rows.slice(3).join('')+'<h3>Supplies</h3>'+rows.slice(0,3).join(''),btn('Backpack',"panel('bag')",''),'Level '+lvl(s.craft)+' · '+s.craft+' XP')
+function canMake(recipe){return craftLimit(recipe)>0}
+function craftStats(k){
+ if(hatClass[k])return '+5 Combat · '+hatClass[k]
+ if(k==='helm')return '+2 Defense · Head'
+ if(plates.includes(k))return '+'+defenses[plates.indexOf(k)]+' Defense · Chest'
+ return 'Restores '+restores[k]+(k==='ether'?' MP':' HP')
 }
-function makeItem(i){
- const recipe=recipes[i]
- if(!recipe||!canMake(recipe))return
- const [k,needs,amount]=recipe
- for(const [key,n] of Object.entries(needs))s[key]-=n
- sound('craft');s[k]++;progress('made');const xp=gain('craft',amount);draw()
- workshop(items[k][1]+' · +'+xp+' Crafting XP')
+function gearChange(k){
+ if(worn(k))return 'Currently equipped'
+ if(hatClass[k]&&hatClass[k]!==s.role)return 'Only '+hatClass[k]+'s can equip this item.'
+ if(!uniqueGear(k)&&!hatClass[k])return 'Use from your backpack or during combat.'
+ const head=k==='helm'||hatClass[k]
+ const old=head?(s.head===1?'helm':s.head):plates[s.body]
+ if(!old)return 'Your '+(head?'head':'chest')+' slot is empty.'
+ return 'Wearing '+items[old][1]+' · '+craftStats(old).split(' · ')[0]
+}
+function materialSource(k){
+ if(metals.includes(k))return 'Mining · Lv '+gates[metals.indexOf(k)]
+ if(woods.includes(k))return 'Woodcutting · Lv '+gates[woods.indexOf(k)]
+ return {fish:'Fishing · Lv 1',gems:'Tavern chests',pelts:'Defeat wolves'}[k]
+}
+function recipePin(){
+ const i=pinnedRecipe()
+ if(i<0)return ''
+ const [k,needs]=recipes[i],missing=Object.entries(needs).filter(([key,n])=>s[key]<n).map(([key,n])=>(n-s[key])+' '+items[key][1])
+ if(lvl(s.craft)<recipeLevel(i))missing.unshift('Crafting Lv '+recipeLevel(i))
+ return btn(art(items[k][0])+'<span><small>TRACKING</small><strong>'+items[k][1]+'</strong><em>'+(missing.length?'Need '+missing.join(' · '):'Ready to craft')+'</em></span><b>›</b>','recipeView('+i+')','craftPin')
+}
+function workshop(tab='Armor'){
+ enterMenu('workshop',()=>workshop(tab))
+ const readyCount=recipes.filter(canMake).length
+ const tabs=['Armor','Supplies','Ready'].map(t=>btn(t+(t==='Ready'?' · '+readyCount:''),"workshop('"+t+"')",t===tab?'active':'')).join('')
+ const cards=recipes.map((_,i)=>i).filter(i=>tab==='Ready'?canMake(recipes[i]):tab==='Armor'?i>=3:i<3)
+ cards.sort((a,b)=>recipeLevel(a)-recipeLevel(b))
+ const list=cards.map(i=>{
+  const [k,needs]=recipes[i],limit=craftLimit(recipes[i]),gate=recipeLevel(i)
+  const locked=lvl(s.craft)<gate,owned=oneOnly(k)&&s[k]
+  const state=owned?'Owned':locked?'Lv '+gate:limit?'Ready':'Gather'
+  const mini=Object.entries(needs).map(([key,n])=>'<span class="'+(s[key]>=n?'met':'')+'">'+art(items[key][0])+' '+n+'</span>').join('')
+  return btn(art(items[k][0])+'<span><strong>'+items[k][1]+'</strong><em>'+craftStats(k)+'</em><span class="parts">'+mini+'</span></span><span class="forgeState">'+state+' ›</span>','recipeView('+i+')','recipeCard '+(limit?'available':locked?'dormant':''))
+ }).join('')
+ const cover='<div class="forgeCover"><small>CRAFTING · LV '+lvl(s.craft)+'</small><h3>Workshop</h3>'+xpBar(s.craft)+'<span>'+nextXP(s.craft)+'</span></div>'
+ const empty='<p>No recipes are ready yet. Choose a recipe to see which materials you need and where to find them.</p>'+btn('Browse recipes',"workshop('Armor')")
+ show('Crafting',cover+recipePin()+'<div class="tabs forgeTabs">'+tabs+'</div><div class="recipeBook">'+(list||empty)+'</div>',btn('Backpack',"panel('bag')",''),s.craft.toLocaleString()+' Crafting XP')
+}
+function pinCraft(i,qty){
+ const k=recipes[i][0]
+ s.craftPin=s.craftPin===k?'':k
+ draw();recipeView(i,qty,true)
+}
+function recipeView(i,qty=1,keep=false){
+ const r=recipes[i]
+ if(!r)return
+ const [k,needs,xp,gate=1]=r,max=craftLimit(r),locked=lvl(s.craft)<gate,owned=oneOnly(k)&&s[k]
+ const scroll=keep?$('content').scrollTop:0
+ qty=Math.max(1,Math.min(qty,max))
+ enterMenu('recipe',()=>recipeView(i,qty))
+ const preview='<div class="forgePreview">'+art(items[k][0])+'<strong>'+craftStats(k)+'</strong><em>'+gearChange(k)+'</em></div>'
+ const materials=Object.entries(needs).map(([key,n])=>{
+  const need=qty*n
+  return '<div class="ingredient">'+art(items[key][0])+'<span><strong>'+items[key][1]+'</strong><em>'+materialSource(key)+'</em></span><b class="'+(s[key]>=need?'met':'short')+'">'+s[key]+' / '+need+'</b></div>'
+ }).join('')
+ const info='<div class="partsTitle"><b>Materials · +'+skillXP('craft',xp)+' XP each</b><span>Owned / Needed</span></div>'+materials
+ const qtyButtons=max>1?'<div class="craftStep">'+btn('−','recipeView('+i+','+(qty-1)+',true)','',qty===1)+'<b>× '+qty+'</b>'+btn('+','recipeView('+i+','+(qty+1)+',true)','',qty===max)+btn('Max','recipeView('+i+','+max+',true)','',qty===max)+'</div>':''
+ const action=owned?'Already owned':locked?'Requires Crafting Lv '+gate:!max?'Missing materials':'Craft '+qty+' · +'+(skillXP('craft',xp)*qty).toLocaleString()+' XP'
+ const track=owned?'':btn(s.craftPin===k?'Untrack recipe':'Track recipe','pinCraft('+i+','+qty+')','trackRecipe')
+ const controls='<div class="forgeActions">'+qtyButtons+btn(action,'makeItem('+i+','+qty+',this)','primary',!max)+track+'</div>'
+ show(items[k][1],preview+info+controls,'','Crafting Lv '+gate+' · '+s[k]+' in bag')
+ $('content').scrollTop=scroll
+}
+function makeItem(i,count=1,button){
+ const r=recipes[i]
+ if(!r||!Number.isSafeInteger(count)||count<1||count>craftLimit(r))return
+ if(button){
+  if(button.disabled||!button.isConnected)return
+  button.disabled=true
+ }
+ const [k,needs,amount]=r,old=lvl(s.craft)
+ for(const [key,n] of Object.entries(needs))s[key]-=n*count
+ const xp=skillXP('craft',amount)*count
+ s[k]+=count;s.craft+=xp;progress('made',count)
+ if(s.craftPin===k)s.craftPin=''
+ sound('craft');draw()
+ const unlocked=recipes.filter(([,,,gate])=>gate>old&&gate<=lvl(s.craft)).map(([key])=>items[key][1])
+ const news=lvl(s.craft)>old?'<p>Crafting level '+lvl(s.craft)+(unlocked.length?'<br>Unlocked '+unlocked.join(', '):'')+'</p>':''
+ const result='<div class="forgePreview finished">'+art(items[k][0])+'<strong>'+items[k][1]+' × '+count+'</strong><em>Added to backpack · '+s[k]+' owned</em></div><div role="status" class="craftGain">+'+xp.toLocaleString()+' Crafting XP</div>'+xpBar(s.craft)+nextXP(s.craft)+news
+ const tab=i<3?'Supplies':'Armor'
+ show('Craft complete',result,'<div class="forgeActions">'+btn('Backpack',"panel('bag')")+btn('More recipes',"workshop('"+tab+"')",'')+'</div>','Crafting · Lv '+lvl(s.craft))
 }
 function skillInfo(index){
  if(skills[index][0]==='cooking'){
@@ -727,7 +806,7 @@ function panel(id,msg=''){
    const grid=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",k===target?'slot guideAction':'slot',k!==target)).join('')
    return show('Backpack',notice(guided?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, Raw River Trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',guided?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
   }
-  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap gear to equip or remove it. A checkmark means it’s equipped.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
+  show('Backpack',notice(msg)+recipePin()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap gear to equip or remove it. A checkmark means it’s equipped.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
  }
  if(id==='skills')return skillPanel()
 
