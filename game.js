@@ -1237,7 +1237,8 @@ function moves(f){
  const role=paths[s.role]
  const desc={Archer:'Rain three arrows down',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
  const special=role?combatSlot(s.role,3,role[3],role[4],desc[s.role]+' for '+Math.round(role[5]*100)+'% of normal damage.'+(s.mana<role[4]?' Not enough mana.':''),s.mana<role[4]):''
- const brace=combatSlot('Brace',1,'Brace',0,(f.boss?'Halve the next boss hit and double your next attack.':'Block this turn and double your next attack.')+(f.guard?' Already braced.':''),!!f.guard)
+ const wait=braceWait(f)
+ const brace=combatSlot('Brace',1,wait&&!f.guard?'Brace · '+wait:'Brace',0,(f.boss?'Halve the next hit and double your attack. Once per three boss attacks.':'Block this turn and double your next attack.')+(f.guard?' Already braced.':wait?' Ready in '+wait+' boss '+(wait===1?'attack.':'attacks.'):''),!!f.guard||wait>0)
  const supplies=Object.entries(restores).filter(([k])=>s[k]>0).map(([k,n])=>{
   const [icon,label]=items[k],mana=k==='ether',full=mana?s.mana>=100:s.hp>=maxHP()
   const info='Restores '+n+(mana?' MP.':' HP.')+(full?' Already full.':'')
@@ -1354,7 +1355,7 @@ function visitSite(o,msg=''){
  const label=esc(o.label||siteName(o))
  if(boss){
   const mins=Math.max(1,Math.ceil(((boss.slot+1)*period-Date.now())/60000))
-  return show(boss.name+' · Lv '+boss.level,(window.realm.model?'<canvas class="bossView" width="420" height="420" data-kind="'+boss.icon+'"></canvas>':art(boss.icon,'large'))+'<p>'+label+'<br>'+detail+'<br>Every third attack · '+bossMoves[boss.icon]+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
+  return show(boss.name+' · Lv '+boss.level,(window.realm.model?'<canvas class="bossView" width="420" height="420" data-kind="'+boss.icon+'"></canvas>':art(boss.icon,'large'))+'<p>'+label+'<br>'+detail+'<br>Combat Lv '+lvl(s.combat)+(incomingDamage({...boss,turn:0,guard:true})>=maxHP()?' · Lethal even with Brace':bossGap(boss)?' · Boss hits harder and resists damage':'')+'<br>Every third attack · '+bossMoves[boss.icon]+'<br>Boss departs in '+mins+' min</p>'+notice(msg),btn('Challenge','challenge()','primary',!near||engaged())+(engaged()?btn('Current encounter','battle()',''):''),'Tavern siege')
  }
  if(o.testBoss)return show('Boss defeated','<p>Returns at the next two-hour rotation.</p>',btn('Nearby','nearbyPanel()'))
  if(o.kind==='inn'){
@@ -1558,10 +1559,16 @@ function checkEncounters(){
 }
 setInterval(()=>{checkEncounters();updateCampPanel()},1000)
 
+const bossHealth=rank=>200+34*rank
+// Preserve the fraction remaining for battles saved before the rebalance.
+if(s.foe?.boss&&s.foe.max===120+s.foe.level*8){
+ const f=s.foe,max=bossHealth(f.level)
+ f.hp=Math.ceil(f.hp*max/f.max);f.max=max
+}
 function spawn(f){
  if(!f.boss&&!$('sheet').open)sound('spawn')
  delayEnemy(!!(campingHere()&&camp.lure))
- const hp=f.boss?120+f.level*8:24+f.level*5
+ const hp=f.boss?bossHealth(f.level):24+f.level*5
  s.foe={...f,hp,max:hp,guard:false,turn:0};draw()
 }
 function walk(m){
@@ -1590,9 +1597,13 @@ function walk(m){
 const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+combatBonus()+(f.boss?lvl(s.bossing):0)
 let duelId=0
 const empoweredShot=f=>s.role==='Archer'&&(f.shots||0)%3===2
+// Use trained Combat so gathering XP and gear cannot erase a boss level gap.
+const bossGap=f=>f.boss?Math.max(0,f.level-lvl(s.combat)):0
+const braceWait=f=>f.boss?Math.max(0,(f.braceAt||0)-f.turn):0
 function damageFor(f,action){
+ const gap=bossGap(f),resistance=1+.045*gap+.003*gap*gap
  const crit=empoweredShot(f)
- return Math.min(f.hp,Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(crit?2:1)))
+ return Math.min(f.hp,Math.max(1,Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(crit?2:1)/resistance)))
 }
 function enemyMeter(f){
  const width=100*f.hp/f.max+'%'
@@ -1619,7 +1630,7 @@ function playMove(action){
  const f=s.foe,view=$('arena')||$('enemyHP')
  if(!f||!view||view.dataset.motion)return
  if(action===2)return fight(action)
- if(action===1&&f.guard)return
+ if(action===1&&(f.guard||braceWait(f)))return
  if(action===3&&(!s.role||s.mana<paths[s.role][4]))return
  const reduced=!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  const power=action===1?0:damageFor(f,action)
@@ -1671,7 +1682,8 @@ function playMove(action){
 }
 
 function incomingDamage(f){
- const base=(f.boss?14+f.level*1.6:6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)
+ const gap=bossGap(f)
+ const base=(f.boss?14+f.level*1.6+gap*(1.8+.16*gap+.014*f.level):6+f.level*.86)-armor()-(s.role==='Warrior'?3:0)
  const raw=Math.max(1,Math.round(base))*(f.turn%3===2?2:1)
  return f.boss&&f.guard?Math.ceil(raw/2):raw
 }
@@ -1688,7 +1700,7 @@ function duelView(f,note,warning){
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-unarmed="'+(s.weapon?0:1)+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
- const msg=bossMove(f)?bossMove(f)+(f.guard?' · Braced':' incoming · Brace now'):f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
+ const msg=bossMove(f)?bossMove(f)+(f.guard?' · Braced':braceWait(f)?' incoming · Brace recovering':' incoming · Brace now'):f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
  const actions=moves(f),scroll=again?$('quickItems')?.scrollLeft||0:0
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status=combatVitals(f)
@@ -1745,7 +1757,13 @@ function fight(action,rolled){
  const f=s.foe
  if(!f)return
  if(f.boss&&f.slot!==cycle())return battle()
- if(action===1){if(f.guard)return;progress('spell');f.guard=true;if(!f.boss)f.turn++;draw();return battle('Blocked the attack.')}
+ if(action===1){
+  if(f.guard||braceWait(f))return
+  progress('spell');f.guard=true
+  if(f.boss)f.braceAt=f.turn+3
+  else f.turn++
+  draw();return battle(f.boss?'Braced for the next hit.':'Blocked the attack.')
+ }
  if(action===2)return recover('potions',true)
  if(action!==0&&action!==3)return
  const special=action===3,role=paths[s.role]
