@@ -479,8 +479,8 @@ function enterMenu(key,render){
  if(!$('sheet').open)clearTrail()
  const current=menuTrail[menuTrail.length-1]
  if(current){
-  current.scroll=$('content').scrollTop
-  if(visit?.view.dataset.seated)current.seated=true
+  current.scroll=$(visit?.menu?'tradeList':'content').scrollTop
+  if(!visit?.menu&&visit?.view.dataset.seated)current.seated=true
  }
  const index=menuTrail.findIndex(entry=>entry.key===key)
  if(index>=0)menuTrail.length=index
@@ -492,15 +492,26 @@ function menuBack(){
  menuTrail.pop()
  const parent=menuTrail[menuTrail.length-1],scroll=parent.scroll
  parent.render()
- $('content').scrollTop=scroll
+ $(visit?.menu?'tradeList':'content').scrollTop=scroll
  if(parent.seated&&visit&&inInn(visit)){
   visit.phase='seated'
   visit.view.dataset.seated=String(performance.now()-5000)
   updateInn()
  }
 }
-function hide(){closeInnTrade();effects.bossMusic(false);clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
+function hide(){if(visit?.menu)return closeInnTrade();closeInnTrade();effects.bossMusic(false);clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
+ if(visit?.menu&&inInn(visit)){
+  dismissRecovery()
+  if(title!=='Customize')draft=null
+  const dlg=$('innTrade'),list=$('tradeList')
+  $('tradeGold').textContent=tag
+  list.innerHTML='<h2>'+title+'</h2>'+body+actions
+  if(body.includes('id="modelPreview"'))bindTurntable($('modelPreview'))
+  if(!dlg.open)dlg.showModal()
+  list.scrollTop=0
+  return
+ }
  closeInnTrade()
  effects.bossMusic(false)
  harvest=null;dismissRecovery()
@@ -511,7 +522,7 @@ function show(title,body,actions='',tag='Realmwalker'){
  $('content').innerHTML='<h2>'+title+'</h2>'+body+actions
  if(body.includes('id="modelPreview"'))bindTurntable($('modelPreview'))
  if(!sheet.open)sheet.showModal()
- $('content').scrollTop=0
+ $(visit?.menu?'tradeList':'content').scrollTop=0
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
@@ -688,7 +699,7 @@ function recipeView(i,qty=1,keep=false){
  const r=recipes[i]
  if(!r)return
  const [k,needs,xp,gate=1]=r,max=craftLimit(r),locked=lvl(s.craft)<gate
- const scroll=keep?$('content').scrollTop:0
+ const scroll=keep?$(visit?.menu?'tradeList':'content').scrollTop:0
  qty=Math.max(1,Math.min(qty,max))
  enterMenu('recipe',()=>recipeView(i,qty))
  const preview='<div class="forgePreview">'+art(items[k][0])+'<strong>'+craftStats(k)+'</strong><em>'+gearChange(k)+'</em></div>'
@@ -702,7 +713,7 @@ function recipeView(i,qty=1,keep=false){
  const track=btn(s.craftPin===k?'Untrack recipe':'Track recipe','pinCraft('+i+','+qty+')','trackRecipe')
  const controls='<div class="forgeActions">'+qtyButtons+btn(action,'makeItem('+i+','+qty+',this)','primary',!max)+track+'</div>'
  show(items[k][1],preview+info+controls,'','Crafting Lv '+gate+' · '+s[k]+' in bag')
- $('content').scrollTop=scroll
+ $(visit?.menu?'tradeList':'content').scrollTop=scroll
 }
 function makeItem(i,count=1,button){
  const r=recipes[i]
@@ -818,7 +829,7 @@ function zoomNode(o){
  dismissRecovery();sheet.classList.remove('recap','siege','innScene');sheet.classList.add('duel')
  $('content').innerHTML=scene+tap+top+controls
  if(!sheet.open)sheet.showModal()
- $('content').scrollTop=0
+ $(visit?.menu?'tradeList':'content').scrollTop=0
  if(fish){
   const stock=harvest.stock
   fishingPhase(harvest,stock.left?'idle':'empty',stock.left?'Cast, then wait for green':'Restocks in '+clockText(stock.refill-Date.now()))
@@ -909,29 +920,44 @@ function wearWeapon(k){
 let counter={mode:'',key:'',qty:1}
 const coin=n=>'<span class="mint"><i aria-hidden="true">✦</i>'+n.toLocaleString()+'<span class="goldUnit"> gold</span></span>'
 const shopPrice=k=>k==='cooked'?50:prices[k]
-const uniqueStock=k=>k!=='cooked'&&k!=='potions'
+const uniqueStock=k=>['sword','bow','staff','helm','armor'].includes(k)
+const rotationMs=600000
+const rotationSlot=()=>Math.floor(Date.now()/rotationMs)
+const specialPairs=[['ether','logs'],['bandages','ores'],['fish','gems'],['ether','ores'],['bandages','fish'],['gems','logs']]
+const specialInfo={ether:'Restores 40 MP',bandages:'Restores 20 HP',logs:'Oak wood for crafting',ores:'Iron for crafting',fish:'Cook at a campfire',gems:'Craft mana potions'}
+const shopKeys=slot=>[...specialPairs[slot%specialPairs.length],'cooked','potions','helm','sword','staff','bow','armor']
+function refreshMerchant(){
+ const timer=document.querySelector?.('#stockTime')
+ if(!timer||document.hidden||counter.mode!=='shop'||!($('sheet').open&&(!inInn(visit)||$('innTrade').open)))return
+ if(counter.slot!==rotationSlot())return panel('shop','Two new offers are here.')
+ timer.textContent=clockText((counter.slot+1)*rotationMs-Date.now())
+}
+setInterval(refreshMerchant,1000)
+document.addEventListener('visibilitychange',refreshMerchant)
 function tradeLimit(k){
  if(counter.mode==='market')return sellable(k)
  const affordable=Math.floor(s.gold/shopPrice(k))
  return uniqueStock(k)?Math.min(affordable,s[k]?0:1):affordable
 }
 function displayStock(mode,msg){
- const selling=mode==='market'
- const keys=selling?Object.keys(items).filter(k=>items[k][2]&&sellable(k)>0):['cooked','potions','helm','sword','staff','bow','armor']
+ const selling=mode==='market',slot=rotationSlot()
+ const keys=selling?Object.keys(items).filter(k=>items[k][2]&&sellable(k)>0):shopKeys(slot)
  if(counter.mode!==mode||!keys.includes(counter.key))counter={mode,key:keys[0],qty:1}
+ counter.slot=slot
  counter.qty=1
  const tiles=keys.map(k=>{
   const [icon,name,value]=items[k],owned=!selling&&uniqueStock(k)&&s[k]>0
-  const badge=selling?'×'+sellable(k):k==='cooked'?'×5':''
+  const badge=selling?'×'+sellable(k):k==='cooked'?'×5':specialInfo[k]?'Timed':''
   return `<button class="stockTile" data-stock="${k}" aria-pressed="${counter.key===k}" onclick="selectStock('${k}')"><span class="stockName">${name}</span>${art(icon)}${badge?'<b>'+badge+'</b>':''}<span class="stockCost">${owned?'Owned':coin(selling?value:shopPrice(k))}</span></button>`
  }).join('')
  const note=msg||(!selling&&!s.role&&s.welcome!=='claimed'?'Choose a class at Combat 5 for a free weapon.':'')
- return '<section class="storefront">'+(note?'<div role="status" class="receipt">'+note+'</div>':'')+(keys.length?'<div id="stockGrid">'+tiles+'</div><div id="checkout">'+checkoutView()+'</div>':'<p>No spare items to sell. Equipped gear stays with you.</p>')+'</section>'
+ const clock=selling?'':'<div class="offerClock">Timed offers refresh in <strong id="stockTime">'+clockText((slot+1)*rotationMs-Date.now())+'</strong></div>'
+ return '<section class="storefront">'+clock+(note?'<div role="status" class="receipt">'+note+'</div>':'')+(keys.length?'<div id="stockGrid">'+tiles+'</div><div id="checkout">'+checkoutView()+'</div>':'<p>No spare items to sell. Equipped gear stays with you.</p>')+'</section>'
 }
 function checkoutView(){
  const {mode,key:k}=counter,selling=mode==='market',limit=tradeLimit(k)
  const [icon,name,value]=items[k],unit=selling?value:shopPrice(k)
- const detail=selling?sellable(k)+' available · '+gold(value)+' each'+(worn(k)?' · Equipped copy kept':''):k==='cooked'?'Pack of 5 · Restores 20 HP per fish':k==='potions'?'Restores 45 HP':starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense · Head':'+4 defense · Chest'
+ const detail=selling?sellable(k)+' available · '+gold(value)+' each'+(worn(k)?' · Equipped copy kept':''):k==='cooked'?'Pack of 5 · Restores 20 HP per fish':k==='potions'?'Restores 45 HP':specialInfo[k]?specialInfo[k]:starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense · Head':'+4 defense · Chest'
  const qty=counter.qty=Math.max(1,Math.min(limit,counter.qty))
  const action=limit?(selling?'Sell':'Buy'):!selling&&uniqueStock(k)&&s[k]?'Owned':'Need '+gold(unit-s.gold)
  const controls=selling||!uniqueStock(k)?`<div class="stockQty"><button aria-label="Decrease quantity" onclick="changeStock(-1)" ${qty<=1?'disabled':''}>−</button><strong>${qty}</strong><button aria-label="Increase quantity" onclick="changeStock(1)" ${qty>=limit?'disabled':''}>+</button><button onclick="changeStock(Infinity)" ${qty>=limit?'disabled':''}>Max</button></div>`:''
@@ -948,18 +974,38 @@ function changeStock(by){
 }
 function tradeStock(){
  const {mode,key,qty}=counter
+ if(mode==='shop'&&counter.slot!==rotationSlot())return panel('shop','Offers refreshed. Check the new selection.')
  if(s.lesson||!Number.isSafeInteger(qty)||qty<1||qty>tradeLimit(key))return
  if(mode==='market')sell(key,false,qty)
  else buy(key,qty)
 }
-function closeInnTrade(){
- if($('innTrade').open)$('innTrade').close()
+function openInnMenu(open){
+ if(!inInn(visit))return
+ visit.menu={trail:menuTrail.splice(0),page}
+ open()
 }
+function innBack(){
+ if(visit?.menu&&menuTrail.length>1)menuBack()
+ else closeInnTrade()
+}
+function closeInnTrade(){
+ const dlg=$('innTrade')
+ if(dlg.open)dlg.close()
+ $('tradeList').innerHTML=''
+ if(!visit?.menu)return
+ draft=null;dismissRecovery()
+ page=visit.menu.page
+ menuTrail.splice(0,menuTrail.length,...visit.menu.trail)
+ visit.menu=null
+ $('panelBack').hidden=menuTrail.length<2
+ updateInn()
+}
+$('innTrade').addEventListener?.('cancel',event=>{event.preventDefault();innBack()})
 function panel(id,msg=''){
  const trading=['shop','market','guild'].includes(id)&&inInn(visit)&&!s.lesson
- if(!trading&&['shop','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
+ if((!trading||visit?.menu)&&['shop','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
  if(id==='gps'||id==='bag')enterMenu(id,()=>panel(id))
- if(!trading)page=id
+ if(!trading||visit?.menu)page=id
  if(id==='shop'&&['shop','supplies'].includes(s.lesson))return lessonOutfitter()
  if(id==='equipment')return equipmentView()
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
@@ -1000,7 +1046,7 @@ function panel(id,msg=''){
   if(priorScroll&&$('stockGrid'))$('stockGrid').scrollTop=priorScroll
  }
 }
-const prices={sword:25,staff:25,bow:25,helm:45,armor:100,potions:12}
+const prices={sword:25,staff:25,bow:25,helm:45,armor:100,potions:12,ether:14,bandages:6,logs:12,ores:30,fish:16,gems:80}
 const guilds={cooking:'Hearth Keepers',camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
 const skillXP=(k,x)=>Math.round(x*(s.guild===k?1.25:1))
 function gain(k,x){const xp=skillXP(k,x);s[k]+=xp;return xp}
@@ -1021,7 +1067,7 @@ function buy(k,qty=1){
   if(s.lesson)return lessonNext('complete')
   draw();return panel('shop',(5*qty)+' Cooked River Trout added to your backpack.')
  }
- if(!Object.hasOwn(prices,k)||prices[k]*qty>s.gold||k!=='potions'&&s[k])return
+ if(!shopKeys(rotationSlot()).includes(k)||prices[k]*qty>s.gold||uniqueStock(k)&&s[k])return
  sound('coin');s.gold-=prices[k]*qty;s[k]+=qty
  draw();panel('shop',items[k][1]+(qty>1?' × '+qty:'')+' added to your backpack.')
 }
@@ -1769,7 +1815,7 @@ function duelView(f,note,warning){
  $('content').innerHTML=scene+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
  bindCombatBar(scroll)
  if(!sheet.open)sheet.showModal()
- $('content').scrollTop=0
+ $(visit?.menu?'tradeList':'content').scrollTop=0
 }
 
 function battle(note=''){
@@ -1913,13 +1959,13 @@ function hearth(){
    v.lastRest=null
    return false
   }
-  // One percent per six seconds. UI refreshes never advance the clock.
+  // Twenty seated ticks restore a full HP bar. Mana retains its original rate.
   const now=Date.now()
   if(v.lastRest==null||now<v.lastRest)v.lastRest=now
   const ticks=Math.floor((now-v.lastRest)/6000)
   if(!ticks)return true
   v.lastRest+=6000*ticks
-  const cap=maxHP(),points=(v.hpRemainder||0)+cap*ticks
+  const cap=maxHP(),points=(v.hpRemainder||0)+cap*5*ticks
   s.hp=Math.min(cap,hp+Math.floor(points/100))
   v.hpRemainder=s.hp===cap?0:points%100
   s.mana=Math.min(100,mp+ticks)
@@ -1951,8 +1997,9 @@ function updateInn(){
  if(!inInn(v))return
  paintInnMeter('innHP',s.hp,maxHP(),hp)
  paintInnMeter('innMP',s.mana,100,mp)
+ for(const id of ['questBadge','craftBadge'])if($('inn'+id))$('inn'+id).hidden=$(id).hidden
  const seated=!!v.view.dataset.seated
- $('resting').textContent=!seated?'Sit to recover · 10% per minute':!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':'Recovering · 10% per minute'
+ $('resting').textContent=!seated?'Sit to recover · Full HP within 2 min':!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':s.hp>=maxHP()?'HP full · Recovering mana':'Full HP in '+clockText(Math.max(0,6000*Math.ceil(((maxHP()-s.hp)*100-(v.hpRemainder||0))/(5*maxHP()))-(Date.now()-v.lastRest)))
  const wait=cooldown(v.site.id),near=inReach(v.site)&&!bossFor(v.site.id)
  if(wait&&!v.view.dataset.opened)v.view.dataset.empty='1'
  else delete v.view.dataset.empty
@@ -1968,6 +2015,14 @@ let visit=null
 function inInn(v){
  return !!v&&visit===v&&active===v.site&&$('sheet').open&&$('innStage')===v.view
 }
+function innButtons(){
+ return [["panel('bag')",0,'Backpack'],["panel('skills')",1,'Skills'],['character()',2,'Character'],["panel('shop')",3,'Shop'],['journal()',-1,'Quests'],['workshop()',27,'Crafting']].map(([fn,i,name])=>{
+  const badge=i===-1?'questBadge':i===27?'craftBadge':''
+  const mark=badge?'<b id="inn'+badge+'" '+($(badge).hidden?'hidden':'')+'>'+(i===27?'✓':'!')+'</b>':''
+  const icon=i===-1?'<span class="art questArt"></span>':i===2?'<span class="art" style="background-position:66.6667% 0"></span>':art(i)
+  return btn(icon+mark+name,'openInnMenu(()=>'+fn+')','innKey')
+ }).join('')
+}
 function innView(o){
  const sheet=$('sheet')
  show('The Golden Stag','','')
@@ -1978,7 +2033,8 @@ function innView(o){
  <div class="innTitle"><small>${esc(o.label||'Wayside tavern')}</small><h2>The Golden Stag</h2><div id="resting"></div></div>
  <div class="innMenu"><div id="drops" aria-live="polite"></div><div id="timer" role="status"></div>
  <button class="primary" id="innAction" onclick="tapTavern()">Knock on the door</button>
- <div class="innLinks"><button onclick="innPhoto()">Location</button><button onclick="panel('shop')">Shop</button><button onclick="hide()">Leave</button></div></div>`
+ <div class="innLinks"><button onclick="innPhoto()">Location</button><button onclick="hide()">Leave</button></div></div>
+ <nav id="innDock" aria-label="Tavern menus">${innButtons()}</nav>`
  const view=$('innStage')
  visit={site:o,view,phase:'door',short:!window.realm.model||!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches}
  view.onclick=tapTavern

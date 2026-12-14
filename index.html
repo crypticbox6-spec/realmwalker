@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="75"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="76"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -874,6 +874,23 @@ dialog:has(.storefront) .tabs{margin:4px auto 9px}
 }
 @media(max-width:355px){.stockOrder{flex-wrap:wrap;justify-content:center}#checkout .pay{min-width:105px}.stockInfo strong{font-size:15px}}
 
+.offerClock{grid-column:1/-1;font-size:12px;color:#eed6a9;margin:0 0 5px}
+#stockTime{font-variant-numeric:tabular-nums;color:#ffdf89}
+#stockGrid .stockTile:nth-child(-n+2)[data-stock] b{font-size:10px}
+#innDock{position:absolute;bottom:calc(var(--safeB) + 4px);left:50%;transform:translateX(-50%);z-index:3;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:min(98%,470px);background:linear-gradient(#263945f5,#0c1924fa);border:1px solid #c8d9de50;border-radius:20px;box-shadow:0 4px 24px #0009;padding:5px 1px}
+#innDock .innKey{position:relative;background:none;border:0;box-shadow:none;color:#eef6fc;margin:0;padding:2px 0;font:600 clamp(9px,2.5vw,12px) var(--ui);min-width:0;min-height:44px}
+#innDock .art{width:clamp(30px,9.8vw,43px);max-width:82%;margin:0 auto 4px;border:1px solid #f3c98161;border-radius:11px}
+#innDock b{position:absolute;right:2px;top:0;border-radius:50%;background:#a4301d;color:white;padding:2px 5px}
+#sheet .innMenu{bottom:calc(var(--safeB) + 87px);max-height:32dvh}
+#sheet .innLinks button:last-child{background:#713723;color:#ffead5}
+#innTrade .tradeBar small{overflow-wrap:anywhere;min-width:0}
+#innTrade .tradeBar button{flex:none}
+@media(max-height:580px){
+ #innDock .art{width:27px;margin-bottom:2px}
+ #innDock .innKey{font-size:10px}
+ #innDock{padding:2px;width:min(96%,420px)}
+ #sheet .innMenu{bottom:calc(var(--safeB) + 59px);max-height:48dvh}
+}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -894,9 +911,9 @@ dialog:has(.storefront) .tabs{margin:4px auto 9px}
  <div><div class="recoverLine"><b id="recoverName"></b><strong id="recoverGain"></strong></div>
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
-<dialog id="innTrade" aria-label="Tavern shop">
-<div class="tradeBar"><button aria-label="Back to tavern" onclick="closeInnTrade()">←</button><small id="tradeGold"></small><button aria-label="Close shop" onclick="closeInnTrade()">×</button></div>
+<dialog id="innTrade" aria-label="Tavern menu">
+<div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=75"></script><script src="game.js?v=75"></script>
+<script src="map.js?v=76"></script><script src="game.js?v=76"></script>
 </html>
