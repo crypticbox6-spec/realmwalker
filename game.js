@@ -282,7 +282,6 @@ setInterval(refreshDay,10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
 
 function draw(){
- if(oneOnly(s.craftPin)&&s[s.craftPin])s.craftPin=''
  if(s.lesson)mapHint()
  syncDay();drawSteps()
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
@@ -503,9 +502,18 @@ for(let i=1;i<gates.length;i++){
 }
 for(const key of Object.keys(items))s[key]??=0
 // Newly unlocked materials are common while lower tiers remain available.
+const walkRules={resourceStep:12,resourceChance:.5,treeShare:.5,resourcePity:3,foeStep:18,foeChance:.4,foePity:5}
+const newestChance=.45
+const maxTier=n=>gates.filter(g=>g<=n).length-1
+function tierChance(level,i){
+ const top=maxTier(level)
+ if(i>top)return 0
+ if(!top)return 1
+ return i===top?newestChance:(1-newestChance)/top
+}
 const tierOf=(skill,roll=Math.random())=>{
- const top=gates.filter(g=>g<=lvl(s[skill])).length-1
- return !top||roll<.45?top:Math.min(top-1,Math.floor((roll-.45)*top/.55))
+ const top=maxTier(lvl(s[skill]))
+ return !top||roll<newestChance?top:Math.min(top-1,Math.floor((roll-newestChance)*top/(1-newestChance)))
 }
 function nodeTier(o){
  if(o.training)return 0
@@ -518,16 +526,6 @@ function newResource(skill,earned){
  const n=lvl(s[skill]),i=gates.indexOf(n)
  if(i<=0||lvl(s[skill]-earned)===n)return ''
  return ' · Unlocked '+({fishing:species,wood:treeNames,mining:oreNames})[skill][i]
-}
-function unlocks(k){
- const list={wood:woods,mining:metals,fishing:catches,cooking:meals}[k]
- if(!list)return ''
- return list.map((key,i)=>{
-  const gate=gates[i],locked=k!=='cooking'&&lvl(s[k])<gate
-  const icon=k==='wood'&&i?55+i:items[key][0]
-  const reward=k==='cooking'?fishHP[i]+' HP':({wood:woodXP,mining:oreXP,fishing:fishXP})[k][i]+' XP'
-  return row(icon,k==='wood'?treeNames[i]:items[key][1],reward,'<b class="tierLevel '+(locked?'locked':'')+'">'+(k==='cooking'?'× '+s[key]:'Lv '+gate)+'</b>')
- }).join('')
 }
 const quests=[
  ['trail','First steps','Walk 100 m',5,100,20],
@@ -565,13 +563,12 @@ const recipes=[
  ...gates.slice(1).map((g,i)=>[plates[i+2],{[metals[i+1]]:6,[woods[i+1]]:3,pelts:2},100*(i+1),g]),
  ['woodHelm',{logs:6,ores:1},45,3],['wizardHat',{pelts:2,gems:1},45,3],['leatherHelm',{pelts:3,logs:1},45,3]
 ]
-const uniqueGear=k=>plates.includes(k)||k==='helm'
-const oneOnly=k=>k==='helm'||k==='armor'
+const isArmor=k=>plates.includes(k)||k==='helm'
 const pinnedRecipe=()=>recipes.findIndex(([k])=>k===s.craftPin)
 const recipeLevel=i=>recipes[i][3]||1
-function craftLimit([k,needs,xp,gate=1]){
- if(lvl(s.craft)<gate||oneOnly(k)&&s[k])return 0
- return Math.min(oneOnly(k)?1:Infinity,...Object.entries(needs).map(([key,n])=>Math.floor(s[key]/n)))
+function craftLimit([,needs,,gate=1]){
+ if(lvl(s.craft)<gate)return 0
+ return Math.min(...Object.entries(needs).map(([key,n])=>Math.floor(s[key]/n)))
 }
 function canMake(recipe){return craftLimit(recipe)>0}
 function craftStats(k){
@@ -583,7 +580,7 @@ function craftStats(k){
 function gearChange(k){
  if(worn(k))return 'Currently equipped'
  if(hatClass[k]&&hatClass[k]!==s.role)return 'Only '+hatClass[k]+'s can equip this item.'
- if(!uniqueGear(k)&&!hatClass[k])return 'Use from your backpack or during combat.'
+ if(!isArmor(k)&&!hatClass[k])return 'Use from your backpack or during combat.'
  const head=k==='helm'||hatClass[k]
  const old=head?(s.head===1?'helm':s.head):plates[s.body]
  if(!old)return 'Your '+(head?'head':'chest')+' slot is empty.'
@@ -609,8 +606,8 @@ function workshop(tab='Armor'){
  cards.sort((a,b)=>recipeLevel(a)-recipeLevel(b))
  const list=cards.map(i=>{
   const [k,needs]=recipes[i],limit=craftLimit(recipes[i]),gate=recipeLevel(i)
-  const locked=lvl(s.craft)<gate,owned=oneOnly(k)&&s[k]
-  const state=owned?'Owned':locked?'Lv '+gate:limit?'Ready':'Gather'
+  const locked=lvl(s.craft)<gate
+  const state=locked?'Lv '+gate:limit?'Ready':'Gather'
   const mini=Object.entries(needs).map(([key,n])=>'<span class="'+(s[key]>=n?'met':'')+'">'+art(items[key][0])+' '+n+'</span>').join('')
   return btn(art(items[k][0])+'<span><strong>'+items[k][1]+'</strong><em>'+craftStats(k)+'</em><span class="parts">'+mini+'</span></span><span class="forgeState">'+state+' ›</span>','recipeView('+i+')','recipeCard '+(limit?'available':locked?'dormant':''))
  }).join('')
@@ -626,7 +623,7 @@ function pinCraft(i,qty){
 function recipeView(i,qty=1,keep=false){
  const r=recipes[i]
  if(!r)return
- const [k,needs,xp,gate=1]=r,max=craftLimit(r),locked=lvl(s.craft)<gate,owned=oneOnly(k)&&s[k]
+ const [k,needs,xp,gate=1]=r,max=craftLimit(r),locked=lvl(s.craft)<gate
  const scroll=keep?$('content').scrollTop:0
  qty=Math.max(1,Math.min(qty,max))
  enterMenu('recipe',()=>recipeView(i,qty))
@@ -637,8 +634,8 @@ function recipeView(i,qty=1,keep=false){
  }).join('')
  const info='<div class="partsTitle"><b>Materials · +'+skillXP('craft',xp)+' XP each</b><span>Owned / Needed</span></div>'+materials
  const qtyButtons=max>1?'<div class="craftStep">'+btn('−','recipeView('+i+','+(qty-1)+',true)','',qty===1)+'<b>× '+qty+'</b>'+btn('+','recipeView('+i+','+(qty+1)+',true)','',qty===max)+btn('Max','recipeView('+i+','+max+',true)','',qty===max)+'</div>':''
- const action=owned?'Already owned':locked?'Requires Crafting Lv '+gate:!max?'Missing materials':'Craft '+qty+' · +'+(skillXP('craft',xp)*qty).toLocaleString()+' XP'
- const track=owned?'':btn(s.craftPin===k?'Untrack recipe':'Track recipe','pinCraft('+i+','+qty+')','trackRecipe')
+ const action=locked?'Requires Crafting Lv '+gate:!max?'Missing materials':'Craft '+qty+' · +'+(skillXP('craft',xp)*qty).toLocaleString()+' XP'
+ const track=btn(s.craftPin===k?'Untrack recipe':'Track recipe','pinCraft('+i+','+qty+')','trackRecipe')
  const controls='<div class="forgeActions">'+qtyButtons+btn(action,'makeItem('+i+','+qty+',this)','primary',!max)+track+'</div>'
  show(items[k][1],preview+info+controls,'','Crafting Lv '+gate+' · '+s[k]+' in bag')
  $('content').scrollTop=scroll
@@ -662,20 +659,73 @@ function makeItem(i,count=1,button){
  const tab=i<3?'Supplies':'Armor'
  show('Craft complete',result,'<div class="forgeActions">'+btn('Backpack',"panel('bag')")+btn('More recipes',"workshop('"+tab+"')",'')+'</div>','Crafting · Lv '+lvl(s.craft))
 }
-function skillInfo(index){
- if(skills[index][0]==='cooking'){
-  enterMenu('skillInfo',()=>skillInfo(index))
-  return show('Cooking',xpBar(s.cooking)+'<p>'+nextXP(s.cooking)+'</p><p>Cook your catch over a campfire. Each fish makes one meal.</p>'+unlocks('cooking'),btn('Campfire','campPanel()'),'Level '+lvl(s.cooking)+' · '+s.cooking+' XP')
+const pct=p=>Number((100*p).toFixed(2))+'%'
+function oddsRow(icon,name,text,value,dim=false){
+ return '<div class="oddsRow'+(dim?' future':'')+'">'+art(icon)+'<span><strong>'+name+'</strong><em>'+text+'</em></span><b>'+value+'</b></div>'
+}
+function guideBody(k,n){
+ const r=walkRules,forced=s.dry>=r.resourcePity-1
+ const resource=forced?1:r.resourceChance,trees=resource*r.treeShare,rocks=resource*(1-r.treeShare)
+ const encounter=s.rolls>=r.foePity-1?1:r.foeChance
+ const rule='<p>Every '+r.resourceStep+' m of GPS walking gives a '+pct(r.resourceChance)+' chance of a tree or rock. After two misses the next check is guaranteed. Both types are equally likely.</p>'
+ const summary=msg=>'<div class="guideNote">'+msg+'</div>'
+ if(['wood','mining','fishing'].includes(k)){
+  const fish=k==='fishing',wood=k==='wood',group=wood?trees:rocks
+  const list=fish?catches:wood?woods:metals,points=fish?fishXP:wood?woodXP:oreXP
+  const explain=fish?summary('Each new fishing spot holds 1–5 fish. These odds apply per fish when the spot fills. Walking does not roll for fish.')+ '<p>Cast near mapped water. Tap when the bobber dips and glows green. Once the spot empties, another appears on the same water after five minutes.</p>':
+    summary('Next '+r.resourceStep+' m check · '+pct(group)+' chance of a '+(wood?'tree':'rock')+(forced?' · Guaranteed resource':''))+rule
+  const label=fish?'Per fish':wood?'Per tree':'Per rock'
+  const rows=list.map((key,i)=>{
+   const p=tierChance(n,i),icon=wood&&i?55+i:items[key][0]
+   const detail='Lv '+gates[i]+' · '+skillXP(k,points[i])+' XP'
+   const rate=!p?'Locked':pct(p)+(fish?'':'<em>'+pct(group*p)+' per check</em>')
+   return oddsRow(icon,wood?treeNames[i]:fish?species[i]:items[key][1],detail,rate,!p)
+  }).join('')
+  return explain+'<div class="guideLabels"><b>Unlocks</b><b>'+label+'</b></div>'+rows+
+   '<p>From level 10, the newest tier gets '+pct(newestChance)+' of the rolls. Earlier tiers split the rest equally.</p>'
  }
- if(skills[index][0]==='camping')return campPanel()
- if(skills[index][0]==='craft')return workshop()
+ if(k==='travel')return summary('+'+skillXP(k,3)+' Exploration XP every '+r.foeStep+' m of GPS walking')+rule+
+  oddsRow(23,'Tree','Next '+r.resourceStep+' m check',pct(trees))+oddsRow(28,'Mining rock','Next '+r.resourceStep+' m check',pct(rocks))+
+  oddsRow(4,'Monster','Next eligible '+r.foeStep+' m check',pct(encounter))+'<p>Exploration level does not change spawn rates. Taverns, parks and fishing spots follow real map features.</p>'
+ if(k==='combat')return summary('Next eligible '+r.foeStep+' m check · '+pct(encounter)+' chance of a monster')+
+  '<p>With no active monster, every '+r.foeStep+' m gives a '+pct(r.foeChance)+' chance. After four misses the fifth check is guaranteed. Monsters can also appear while you stand still.</p>'+
+  [4,5,6].map(i=>oddsRow(i,names[i-4],'Per roaming encounter · '+skillXP(k,35)+' XP','⅓')).join('')+
+  '<p>Combat level 5 unlocks class training with Rowan. Roaming enemy levels follow your character level.</p>'
+ if(k==='bossing')return summary('Each eligible tavern has a 25% chance of a boss every two hours.')+
+  [8,9,10].map(i=>oddsRow(i,names[i-4],'Lv 25–100 · per boss encounter','⅓')).join('')+
+  '<p>Bossing adds one damage per level against bosses. A win grants '+skillXP(k,100)+' Bossing XP. Defeated bosses stay gone until the next rotation. The test tavern stays peaceful.</p>'
+ if(k==='craft')return summary('Crafting uses materials in your backpack. Recipes unlock by Crafting level.')+
+  recipes.map((_,i)=>i).sort((a,b)=>recipeLevel(a)-recipeLevel(b)).map(i=>{
+   const [key,,xp]=recipes[i],gate=recipeLevel(i)
+   return oddsRow(items[key][0],items[key][1],'Lv '+gate+' · '+skillXP(k,xp)+' XP',n>=gate?'Available':'Locked',n<gate)
+  }).join('')
+ if(k==='camping')return summary('Light a campfire with 10 Big Logs · +'+skillXP(k,40)+' Camping XP')+
+  oddsRow(13,'Big Log','One per tree you chop','100%')+oddsRow(29,'Campfire','Stay within 65 m','15 min')+
+  '<p>Light a fire from level 1. Rest, cook fish or turn on the lure for encounters every 10–19 seconds between battles.</p>'
+ if(k==='cooking')return summary('Every fish can be cooked from Cooking level 1. The catch depends on your Fishing level.')+
+  meals.map((key,i)=>oddsRow(items[key][0],species[i],'Fishing Lv '+gates[i]+' · '+cookXP(i)+' Cooking XP','+'+fishHP[i]+' HP')).join('')
+}
+function guidePreview(index,n){
+ const [k]=skills[index]
+ return '<div class="guideTarget">'+thresholds[n].toLocaleString()+' total XP for Lv '+n+(n>lvl(s[k])?' · '+(thresholds[n]-s[k]).toLocaleString()+' to go':'')+'</div>'+guideBody(k,n)
+}
+function skillInfo(index){
+ const [k,i,name]=skills[index],now=lvl(s[k])
  enterMenu('skillInfo',()=>skillInfo(index))
- const [k,i,n,help]=skills[index]
- show(n,art(i,'large')+xpBar(s[k])+'<p>'+nextXP(s[k])+'</p>'+unlocks(k)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
+ const levels=Array.from({length:100},(_,i)=>'<option value="'+(i+1)+'"'+(i+1===now?' selected':'')+'>Lv '+(i+1)+(i+1===now?' · You':'')+'</option>').join('')
+ const lead='<div class="guideHead">'+art(i)+'<span><strong>Level '+now+' · '+s[k].toLocaleString()+' XP</strong>'+xpBar(s[k])+'<em>'+nextXP(s[k])+'</em></span></div>'
+ const select='<label class="guideSelect">Preview level<select id="previewLevel" onchange="refreshGuide()">'+levels+'</select></label>'
+ const action=k==='craft'?btn('Open workshop','workshop()'):['cooking','camping'].includes(k)?btn('Campfire','campPanel()'):''
+ show(name,lead+select+'<div id="guidePreview" data-index="'+index+'">'+guidePreview(index,now)+'</div>',action+btn('All skills',"panel('skills')",''),'Skill guide')
+}
+function refreshGuide(){
+ const guide=$('guidePreview'),level=$('previewLevel')
+ if(!guide||!level||!level.value||guide.dataset.index===undefined)return
+ guide.innerHTML=guidePreview(Number(guide.dataset.index),Number(level.value))
 }
 function skillPanel(){
  enterMenu('skillPanel',skillPanel)
- show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+xpBar(s[k])+'<em>'+nextXP(s[k])+'</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
+ show('Skills','<em class="guideHint">Tap a skill for levels, unlocks and encounter odds.</em><div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+xpBar(s[k])+'<em>'+nextXP(s[k])+'</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
 }
 let harvest=null
 function zoomNode(o){
@@ -904,7 +954,7 @@ function item(k){
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
  if(catches.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>Cook at a campfire to restore '+fishHP[catches.indexOf(k)]+' HP per meal.'+'</p>',btn('Campfire','campPanel()')+btn('Market',"panel('market')",''))
  if(k==='bigLogs')return campPanel()
- const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=uniqueGear(k)
+ const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=isArmor(k)
  show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+'+defenses[plates.indexOf(k)]+' defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
 
@@ -1447,25 +1497,26 @@ function spawn(f){
 }
 function walk(m){
  if(s.lesson)return
+ const r=walkRules
  addSteps(m)
  progress('trail',m)
  s.wildDistance+=m
- while(s.wildDistance>=12){
-  s.wildDistance-=12
-  if(Math.random()<.5||++s.dry>=3){
-   if(window.realm?.findResource?.(Math.random()<.5?'tree':'rock'))s.dry=0
+ while(s.wildDistance>=r.resourceStep){
+  s.wildDistance-=r.resourceStep
+  if(Math.random()<r.resourceChance||++s.dry>=r.resourcePity){
+   if(window.realm?.findResource?.(Math.random()<r.treeShare?'tree':'rock'))s.dry=0
   }
  }
  s.distance+=m
- while(s.distance>=18){
-  s.distance-=18;gain('travel',3)
+ while(s.distance>=r.foeStep){
+  s.distance-=r.foeStep;gain('travel',3)
   if(s.foe)continue
-  if(Math.random()<.4||++s.rolls>=5){
+  if(Math.random()<r.foeChance||++s.rolls>=r.foePity){
    s.rolls=0
    roam()
   }
  }
- draw()
+ draw();refreshGuide()
 }
 const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+combatBonus()+(f.boss?lvl(s.bossing):0)
 let duelId=0
