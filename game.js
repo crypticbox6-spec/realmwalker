@@ -67,6 +67,7 @@ function renderCue(name){
   case 'boss':growl(71,1.23);thud(.09,120);note(.14,185,1.18,.23,82,.12,2);break
   case 'strike':sweep(.3,.48);break
   case 'sword':sweep(.32,.68);note(.045,1360,.26,.12,420,.094,1.6);break
+  case 'smite':sweep(.29,.45);note(0,523,.22,.19,1046,.025);note(.25,1046,.4,.22,1046,.014);note(.3,1568,.36,.14,1568,.016);break
   case 'staff':sweep(.37,.57);note(0,185,.32,.37,854,.05,2);note(.08,610,.31,.15,1470,.035);break
   case 'bow':note(0,345,.19,.39,132);note(0,710,.135,.18,420);air(.025,.27,.33,710,5500,.049);break
   case 'brace':thud(.015);metal(.014,570,.32);break
@@ -719,9 +720,10 @@ function synergy(){
  for(const x of wornPieces())counts[x.name]=(counts[x.name]||0)+1
  return Math.max(0,...Object.values(counts))
 }
+function basicMotion(role,weapon){return role==='Priest'&&weapon==='staff'?'smite':weapon||'punch'}
 function weaponMotion(){return regalia[s.weapon]||s.weapon==='crozier'?({Warrior:'sword',Mage:'staff',Archer:'bow',Priest:'staff'})[s.role]:s.weapon}
 function gearKit(look=s.look){
- const gear={...look,role:s.role,head:s.head,body:s.body,weapon:weaponMotion(),holy:s.weapon==='crozier'||regalia[s.weapon]?.role==='Priest',trim:{},colors:{...look.colors}}
+ const gear={...look,role:s.role,head:s.head,body:s.body,weapon:weaponMotion(),holy:s.role==='Priest'&&weaponMotion()==='staff',trim:{},colors:{...look.colors}}
  for(const p of wornPieces()){
   gear.trim[p.slot]=p.color
   if(p.slot==='head'){gear.head=[1,'leatherHelm','wizardHat','diadem'][p.col];gear.colors[gear.head===1?'helm':gear.head]=p.color}
@@ -999,7 +1001,8 @@ function playTool(h,done=false){
   if(done)a.dataset.done='1'
  }
 }
-const starters={crozier:'Holy light',sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
+const starters={crozier:'Smite',sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
+const weaponLabel=k=>k==='staff'&&s.role==='Priest'?'Smite':starters[k]
 const classWeapons={Priest:'crozier',Warrior:'sword',Mage:'staff',Archer:'bow'}
 function grantClassWeapon(){
  const k=classWeapons[s.role]
@@ -1151,7 +1154,7 @@ function displayStock(mode,msg){
 function checkoutView(){
  const {mode,key:k}=counter,selling=mode==='sell',limit=tradeLimit(k)
  const [icon,name,value]=items[k],unit=selling?value:shopPrice(k)
- const detail=selling?sellable(k)+' available · '+gold(value)+' each'+(worn(k)?' · Equipped copy kept':''):k==='cooked'?'Pack of 5 · Restores 20 HP per fish':k==='potions'?'Restores 45 HP':specialInfo[k]?specialInfo[k]:starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense · Head':'+4 defense · Chest'
+ const detail=selling?sellable(k)+' available · '+gold(value)+' each'+(worn(k)?' · Equipped copy kept':''):k==='cooked'?'Pack of 5 · Restores 20 HP per fish':k==='potions'?'Restores 45 HP':specialInfo[k]?specialInfo[k]:starters[k]?weaponLabel(k)+' · +3 attack':k==='helm'?'+2 defense · Head':'+4 defense · Chest'
  const qty=counter.qty=Math.max(1,Math.min(limit,counter.qty))
  const action=limit?(selling?'Sell':'Buy'):!selling&&uniqueStock(k)&&s[k]?'Owned':!bagFits([k])?'Bag full':'Need '+gold(unit-s.gold)
  const controls=selling||!uniqueStock(k)?`<div class="stockQty"><button aria-label="Decrease quantity" onclick="changeStock(-1)" ${qty<=1?'disabled':''}>−</button><strong>${qty}</strong><button aria-label="Increase quantity" onclick="changeStock(1)" ${qty>=limit?'disabled':''}>+</button><button onclick="changeStock(Infinity)" ${qty>=limit?'disabled':''}>Max</button></div>`:''
@@ -1321,7 +1324,7 @@ function item(k){
   return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>'+lootNotes[k]+'</p>',wear+sellGear(k)+btn('Back',"panel('bag')",''))
  }
 
- if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>'+(k==='crozier'?'Priest only':'All classes')+'</p>',(eligible(k)?btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')"):'')+sellGear(k)+btn('Back',"panel('bag')",''))
+ if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+weaponLabel(k)+' · +3 attack<br>'+(k==='crozier'?'Priest only':'All classes')+'</p>',(eligible(k)?btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')"):'')+sellGear(k)+btn('Back',"panel('bag')",''))
  if(catches.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>Cook at a campfire to restore '+fishHP[catches.indexOf(k)]+' HP per meal.'+'</p>',btn('Campfire','campPanel()')+btn('Sell',"panel('sell')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=isArmor(k)
@@ -2028,15 +2031,15 @@ function resolveParty(p,a){
   if(a===4){p.taunt=m.id;m.mp-=10}
   if(a===3)m.mp-=spellCost(m.role,m.bonus)
   if(a===0)m.mp=Math.min(100,m.mp+(m.role==='Mage'?15:5))
-  motion=a===1?'brace':a===3&&m.role==='Archer'?'volley':a===4?'taunt':m.weapon
+  motion=a===1?'brace':a===3&&m.role==='Archer'?'volley':a===4?'taunt':a===0?basicMotion(m.role,m.weapon):m.weapon
   if(motion==='volley')delay=1500
   if(a!==1){
    power=Math.min(f.hp,partyPower(m,a,p));m.shots++
    if(m.id===p.self)progress('duel')
   }
-  const label=a===1?'Brace':a===4?'Taunt':a===3?paths[m.role][3]:'Attack'
+  const label=a===1?'Brace':a===4?'Taunt':a===3?paths[m.role][3]:motion==='smite'?'Smite':'Attack'
   p.note=memberName(m)+' · '+label+(power?' −'+power:'')
-  sound(a===1||a===4?'brace':m.weapon==='punch'?'strike':m.weapon)
+  sound(motion==='smite'?'smite':a===1||a===4?'brace':m.weapon==='punch'?'strike':m.weapon)
   if(power)sound('hit',motion==='volley'?1.16:.36)
  }
  const mine=p.members.find(x=>x.id===p.self)
@@ -2413,14 +2416,14 @@ function playMove(action){
  const reduced=!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  const power=action===1?0:damageFor(f,action)
  const reply=action!==1&&f.hp>power,down=action!==1&&!reply
- view.dataset.motion=action===1?'brace':action===0?(weaponMotion()||'punch'):s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ view.dataset.motion=action===1?'brace':action===0?basicMotion(s.role,weaponMotion()):s.role==='Mage'||s.role==='Archer'?'cast':'strike'
  if(view.dataset.motion==='punch')view.dataset.hand=(f.shots||0)%2?'1':'-1'
  const volley=action===3&&s.role==='Archer'&&!reduced
  const delay=volley?820:0
  if(volley)view.dataset.motion='volley'
  if(volley&&synergy()>=6)view.dataset.five='1'
  if(power&&empoweredShot(f))view.dataset.empowered='1'
- const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:weaponMotion()||'strike'
+ const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:view.dataset.motion==='smite'?'smite':weaponMotion()||'strike'
  sound(cue,volley?.285:view.dataset.motion==='punch'&&!reduced?.215:0)
  if(volley){
   sound('strike',.84)
@@ -2487,8 +2490,9 @@ function duelView(f,note,warning,partyUI=null){
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
  sheet.classList.toggle('siege',!!f.boss)
+ const basic=basicMotion(s.role,weaponMotion())==='smite'?'Smite':'Regular attack'
  const stage=partyUI?'<div class="partyStage">'+scene+'</div>':scene
- $('content').innerHTML=stage+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
+ $('content').innerHTML=stage+'<button id="battlefield" aria-label="'+basic+'" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
  bindCombatBar(scroll)
  if(partyUI&&!partyUI.controls)for(const button of document.querySelectorAll('#commands button,#battlefield'))button.disabled=true
  if(!sheet.open)sheet.showModal()
