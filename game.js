@@ -1553,13 +1553,14 @@ function playMove(action){
  const reduced=!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  const power=action===1?0:damageFor(f,action)
  const reply=action!==1&&f.hp>power,down=action!==1&&!reply
- view.dataset.motion=action===1?'brace':action===0&&s.weapon?s.weapon:s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ view.dataset.motion=action===1?'brace':action===0?(s.weapon||'punch'):s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ if(view.dataset.motion==='punch')view.dataset.hand=(f.shots||0)%2?'1':'-1'
  const volley=action===3&&s.role==='Archer'&&!reduced
  const delay=volley?820:0
  if(volley)view.dataset.motion='volley'
  if(power&&empoweredShot(f))view.dataset.empowered='1'
- const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:s.weapon||({Archer:'bow',Mage:'staff',Warrior:'sword'})[s.role]||'strike'
- sound(cue,volley?.285:0)
+ const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:s.weapon||'strike'
+ sound(cue,volley?.285:view.dataset.motion==='punch'&&!reduced?.215:0)
  if(volley){
   sound('strike',.84)
   sound('hit',1.105);sound('hit',1.18);sound('hit',1.255)
@@ -1592,7 +1593,7 @@ function duelView(f,note,warning){
  dismissRecovery()
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
- const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
+ const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-unarmed="'+(s.weapon?0:1)+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
  const msg=f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
  const actions=moves(f),scroll=again?$('quickItems')?.scrollLeft||0:0
  const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
