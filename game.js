@@ -1498,23 +1498,65 @@ function saveLook(){if(!draft)return;s.look={...draft};draft=null;draw();charact
 function meetRowan(){
  enterMenu('meetRowan',meetRowan)
  if(!classQuest())return character()
- show('Choose your class','<div class="mentorScene"><canvas id="mentorFace" width="420" height="420"></canvas></div><div class="speech"><strong>Rowan · Trailkeeper</strong><p>“You’ve grown strong, traveler. You’re ready to choose your class. Will you walk the path of the Warrior, the Mage, the Archer, or the Priest?”</p><p>“Your first choice keeps your training. You can change classes anytime from Character, but each switch resets Combat to level 1.”</p></div>',btn('See the classes','classes()')+btn('Later','hide()',''),'Combat 5 · Quest')
+ show('Choose your class','<div class="mentorScene"><canvas id="mentorFace" width="420" height="420"></canvas></div><div class="speech"><strong>Rowan · Trailkeeper</strong><p>“You’ve grown strong, traveler. You’re ready to choose your class. Will you walk the path of the Warrior, the Mage, the Archer, or the Priest?”</p><p>“Your first choice keeps your training. You can change classes anytime from Character, but each switch sells your old class gear and resets Combat to level 1.”</p></div>',btn('See the classes','classes()')+btn('Later','hide()',''),'Combat 5 · Quest')
 }
 function classes(){
  enterMenu('classes',classes)
  if(!s.role&&!classQuest())return character()
- show(s.role?'Change class':'Choose your class','<p>'+(s.role?'Switching resets Combat to level 1.':'Your first choice keeps all Combat XP.')+'</p>'+Object.entries(paths).map(([role,[icon,desc,hit,special,cost]])=>row(icon,role,hit+' · '+special+' ('+cost+' MP)<br>'+desc+(!s.role&&s.welcome!=='claimed'?'<br>Includes '+items[classWeapons[role]][1]:' '),btn(s.role===role?'Current':'Select',"confirmRole('"+role+"')",'buy',s.role===role))).join(''),btn('Back',s.role?'character()':'meetRowan()',''),'Class training')
+ show(s.role?'Change class':'Choose your class','<p>'+(s.role?'Switching sells your current class gear and resets Combat to level 1. Review the sale before confirming.':'Your first choice keeps all Combat XP.')+'</p>'+Object.entries(paths).map(([role,[icon,desc,hit,special,cost]])=>row(icon,role,hit+' · '+special+' ('+cost+' MP)<br>'+desc+(!s.role&&s.welcome!=='claimed'?'<br>Includes '+items[classWeapons[role]][1]:' '),btn(s.role===role?'Current':'Select',"confirmRole('"+role+"')",'buy',s.role===role))).join(''),btn('Back',s.role?'character()':'meetRowan()',''),'Class training')
 }
-function confirmRole(role){
+// Equipped gear is part of the backpack count. Only overflow is stored separately.
+function classSale(next){
+ const lines=[]
+ let count=0,total=0
+ for(const [k,[icon,name,price]] of Object.entries(items)){
+  if(k!==classWeapons[s.role]&&k!==lessonHat()&&hatClass[k]!==s.role&&regalia[k]?.role!==s.role)continue
+  const held=s.held[k]||0,qty=(s[k]||0)+held
+  if(!qty)continue
+  const value=qty*(k==='helm'?20:price)
+  lines.push({k,icon,name,qty,value,held,equipped:worn(k)})
+  count+=qty;total+=value
+ }
+ return {from:s.role,next,xp:s.combat,lines,count,total}
+}
+function confirmRole(role,changed=false){
+ if(!Object.hasOwn(paths,role)||s.role===role||(!s.role&&!classQuest()))return
  enterMenu('confirmRole',()=>confirmRole(role))
- if(!paths[role]||s.role===role||(!s.role&&!classQuest()))return
- const detail=s.role?'You will lose all '+s.combat+' Combat XP. Combat drops from level '+lvl(s.combat)+' to level 1. Your character level, other skills and items stay the same.':'Your first choice keeps Combat at level '+lvl(s.combat)+'. Any later class change resets Combat to level 1.'
- show('Become a '+role+'?',art(paths[role][0],'large')+'<p>'+detail+'</p>'+(!s.role&&s.welcome!=='claimed'?'<p>Starter weapon · '+items[classWeapons[role]][1]+'</p>':''),btn(s.role?'Reset Combat and switch':'Choose '+role,"chooseRole('"+role+"')")+btn('Cancel','classes()',''),'Class training')
+ const cancel=btn('Cancel','classes()','')
+ if(!s.role){
+  const detail='Your first choice keeps Combat at level '+lvl(s.combat)+'. Later class changes sell your outgoing class gear and reset Combat to level 1.'
+  return show('Become a '+role+'?',art(paths[role][0],'large')+'<p>'+detail+'</p>'+(s.welcome!=='claimed'?'<p>Starter weapon · '+items[classWeapons[role]][1]+'</p>':''),btn('Choose '+role,"chooseRole('"+role+"')")+cancel,'Class training')
+ }
+ const sale=classSale(role)
+ menuTrail.at(-1).sale=sale
+ const warning=notice('Combat resets from level '+lvl(s.combat)+' to level 1. You lose all '+s.combat.toLocaleString()+' Combat XP. This cannot be undone.')
+ const summary=sale.count?'All '+s.role+' gear listed below will be sold for <strong>'+gold(sale.total)+'</strong>.':'You have no '+s.role+' gear to sell. You will receive 0 g.'
+ const list=sale.lines.map(x=>row(x.icon,x.name+' × '+x.qty,(x.equipped?'Equipped · ':'')+(x.held?x.held+' held · ':'')+gold(x.value/x.qty)+' each','<strong>+'+gold(x.value)+'</strong>')).join('')
+ const detail=(changed?notice('Your gear or Combat XP changed. Review the updated totals.'):'')+warning+'<p>'+summary+'</p>'+list+
+  '<p>Your character level, other skills and unlisted items stay the same.</p><p><strong>Gold · '+gold(s.gold)+' → '+gold(s.gold+sale.total)+'</strong></p>'
+ const action=sale.count?'Sell for '+gold(sale.total)+' & reset Combat':'Reset Combat & switch'
+ show(s.role+' → '+role,detail,btn(action,"chooseRole('"+role+"')")+cancel,'Final confirmation')
 }
 function chooseRole(role){
- if(!Object.prototype.hasOwnProperty.call(paths,role)||s.role===role||(!s.role&&!classQuest()))return
+ if(!Object.hasOwn(paths,role)||s.role===role||(!s.role&&!classQuest()))return
  const first=!s.role
- if(!first){s.pastCombat+=s.combat;s.combat=0}
+ let receipt=''
+ if(!first){
+  const menu=menuTrail.at(-1)
+  if(menu?.key!=='confirmRole'||menu.sale?.next!==role||!$(visit?.menu?'innTrade':'sheet').open)return
+  const sale=classSale(role)
+  if(JSON.stringify(menu.sale)!==JSON.stringify(sale))return confirmRole(role,true)
+  delete menu.sale
+  for(const {k} of sale.lines){
+   if(s.weapon===k)s.weapon=''
+   if(s.head===k||(s.head===1&&k==='helm'))s.head=0
+   s[k]=0
+   delete s.held[k]
+  }
+  s.gold+=sale.total
+  s.pastCombat+=s.combat;s.combat=0
+  receipt=notice('Combat reset to level 1.'+(sale.count?' Sold '+sale.count+' '+sale.from+' item'+(sale.count===1?'':'s')+' for '+gold(sale.total)+'.':''))
+ }
  sound('victory');s.role=role;checkHeadgear()
  while(['meetRowan','classes','confirmRole'].includes(menuTrail[menuTrail.length-1]?.key))menuTrail.pop()
  enterMenu('classResult',character)
@@ -1522,7 +1564,7 @@ function chooseRole(role){
  if(s.lesson==='class')s.lesson='weapon'
  if(s.foe){s.foe.guard=false;s.foe.shots=0}
  draw()
- show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
+ show(role,receipt+art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
 function abilityArt(role){
  if(role==='Priest')return art(83)
