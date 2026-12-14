@@ -926,13 +926,24 @@ function skillPanel(){
  show('Skills','<em class="guideHint">Tap a skill for levels, unlocks and encounter odds.</em><div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+xpBar(s[k])+'<em>'+nextXP(s[k])+'</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
 }
 let harvest=null
+// Sites can be rebuilt as the map moves. Keep unfinished work by site ID.
+const unfinished=new Map()
+function workProgress(o){
+ const id=o.training?'lesson-'+o.kind:o.id??o
+ if(!unfinished.has(id)){
+  if(unfinished.size>=64)unfinished.delete(unfinished.keys().next().value)
+  unfinished.set(id,{id,goal:1+Math.floor(Math.random()*10),hits:0})
+ }
+ return unfinished.get(id)
+}
 function zoomNode(o){
  enterMenu('site',()=>zoomNode(o))
  const rock=o.kind==='rock',fish=o.kind==='fish',skill=fish?'fishing':rock?'mining':'wood'
  if(!inReach(o)||!o.training&&!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
- const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
+ const work=fish?null:workProgress(o)
+ const goal=work?.goal??1,hits=work?.hits??0
  const tier=fish?0:nodeTier(o)
- harvest={o,rock,fish,skill,hits:0,goal,tier}
+ harvest={o,rock,fish,skill,hits,goal,tier,work}
  if(fish&&retiredPool(o))return show('The fish have moved','<p>Check Nearby for another fishing spot.</p>',btn('Nearby','nearbyPanel()'))
  if(fish){
   const stock=harvest.stock=o.training?{size:1,left:1}:fishingStock(o)
@@ -944,7 +955,7 @@ function zoomNode(o){
   ? '<canvas id="arena" data-job="'+skill+'" data-tier="'+tier+'" width="540" height="720" '+(fish?'onclick="workHit()" ':'')+'aria-label="'+name+'"></canvas>'
   : fish?'<button class="art fieldFallback" onclick="workHit()" aria-label="Cast line">'+art(12,'large')+'</button>':'<div class="art fieldFallback">'+art(tier?(rock?50:55)+tier:rock?28:23,'large')+'</div>'
  const tap=fish?'':'<button id="harvestTap" aria-label="'+action+' '+name+'" onclick="workHit()"></button>'
- const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':(o.training?'Tap anywhere · ':'')+'0 / '+goal)+'</span></div>'
+ const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:'+100*hits/goal+'%"></b></div><span id="workCount">'+(fish?'Ready to cast':(o.training?'Tap anywhere · ':'')+hits+' / '+goal)+'</span></div>'
  const fishing=fish?'<div id="workNote" role="status" class="heroStats"></div><button class="primary" id="workAction" onclick="workHit()">Cast line</button>':''
  const exit=o.training?'':btn('Return to map','hide()','fieldExit')
  const controls=fishing||exit?'<div class="commands">'+fishing+exit+'</div>':''
@@ -963,7 +974,7 @@ function workHit(){
  if(!h||h.busy||h.hits>=h.goal)return
  if(h.fish)return gather()
  if(!inReach(h.o)||!h.o.training&&h.o.kind!=='forest'&&!window.realm.accessible(h.o)){harvest=null;return show('Out of reach','<p>This resource is no longer available.</p>',btn('Close','hide()'))}
- h.hits++
+ h.hits=++h.work.hits
  const done=h.hits===h.goal
  playTool(h,done)
  sound('strike',h.rock?.105:.178)
@@ -972,6 +983,7 @@ function workHit(){
  const count=1+Math.floor(lvl(s[h.skill])/10),k=(h.rock?metals:woods)[h.tier]
  let xp
  if(done){
+  unfinished.delete(h.work.id)
   if(!h.o.training&&h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
   xp=gain(h.skill,(h.rock?oreXP:woodXP)[h.tier])
   if(h.o.kind==='forest')delete h.o.tier
