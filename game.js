@@ -226,6 +226,7 @@ for(const k of ['melee','magic','range']){
  s.combat+=s[k]||0;delete s[k]
  if(s.guild===k)s.guild='combat'
 }
+s.diamonds??=0;s.extraSlots??=0;s.held??={}
 s.role??=''
 s.pastCombat??=0
 s.look??={gender:'Male',skin:'Honey',cut:'Swept',hair:'Chestnut',coat:'Teal'}
@@ -263,6 +264,7 @@ const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 const kitCells={2:5,15:6,33:8,34:7,36:9,37:10,38:11}
 const gearArt=(cell,cls='',color='')=>'<span aria-hidden="true" class="art kitArt '+cls+(color?' dyed':'')+'" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%;'+(color?'--dye:'+color:'')+'"></span>'
 const art=(i,cls='')=>
+ i===78?'<span class="art portalArt '+cls+'" aria-hidden="true"><svg viewBox="0 0 64 64"><path fill="#b37938" d="M14 10H53L45 55H8Z"/><path fill="#ffe0a1" d="M16 11H51L43 52H10Z"/><path stroke="#693818" stroke-width="2" fill="#ebac57" d="M9 16Q6 5 14 5H54Q62 6 57 16ZM8 46H47Q50 57 41 57H6Q0 54 8 46Z"/><ellipse cx="31" cy="31" rx="13" ry="16" fill="#4e277e" stroke="#ba86ff" stroke-width="3"/><path fill="#8efaff" d="M31 18L34 28 41 31 34 34 31 44 28 34 21 31 28 28Z"/></svg></span>':
  i>=70?'<span aria-hidden="true" class="art plateArt plate'+i+' '+cls+'" style="background-position:'+Math.min(2,i-70)*50+'% 50%"></span>':
  i>=41?'<span aria-hidden="true" class="art tierArt '+cls+'" style="background-position:'+(i-41)%5*25+'% '+Math.floor((i-41)/5)*25+'%"></span>':
  [12,39,40].includes(i)?'<span aria-hidden="true" class="art cookArt '+cls+'" style="background-position:'+(i===12?0:i===39?50:100)+'% 50%"></span>':kitCells[i]!==undefined?gearArt(kitCells[i],cls):i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
@@ -321,7 +323,7 @@ function openBoxes(){
  const totals={},count=s.boxes
  sound('reward');s.boxes=0
  for(let i=0;i<count;i++)for(const [k,n] of tavernDrops())totals[k]=(totals[k]||0)+n
- for(const [k,n] of Object.entries(totals))s[k]+=n
+ for(const [k,n] of Object.entries(totals))giveItem(k,n)
  draw()
  enterMenu('rewards',dailyPanel)
  show('Tavern rewards','<div id="dailyLoot">'+dropMarkup(Object.entries(totals))+'</div>',btn('Done','hide()'),boxesText(count)+' opened')
@@ -331,6 +333,7 @@ setInterval(refreshDay,10000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDay()})
 
 function draw(){
+ deliverHeld()
  if(s.lesson)mapHint()
  syncDay();drawSteps()
  try{localStorage.setItem(key,JSON.stringify(s))}catch{$('saveWarning').hidden=false}
@@ -350,7 +353,7 @@ function draw(){
 }
 const lessons={
  bag:[0,'Backpack','See what you collected from the goblin, oak, pond and outcrop.'],
- shop:[3,'Shop','Visit the Outfitter to see what gold can buy.'],
+ shop:[3,'Shop','Visit the General Store to see what gold can buy.'],
  quests:[4,'Quests','Turn in your first three quests for gold and Combat XP.'],
  weapon:[0,'Backpack','Find your new class weapon. Tap it, then choose Equip.'],
  character:[2,'Character','Open Character, then Equipment to see what you are wearing.'],
@@ -452,10 +455,10 @@ if(['headgear','supplies'].includes(s.lesson)&&!s.lessonHatPaid&&s.helm){
 }
 function lessonOutfitter(){
  const preview=s.lesson==='shop',hat=lessonHat(),[icon,name]=items[hat],paid=!!s.lessonHatPaid
- const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!paid?'Buy the '+name+' and equip it from your backpack.':'Buy five Cooked River Trout for 50 gold. Each restores 20 HP.'
+ const intro=preview?'The General Store sells equipment and food. Claim your quest rewards next to earn 100 gold.':!paid?'Buy the '+name+' and equip it from your backpack.':'Buy five Cooked River Trout for 50 gold. Each restores 20 HP.'
  const helm=preview?'':row(icon,name,craftStats(hat),paid?'<span class="done">Purchased</span>':btn('45 g',"buy('"+hat+"')",'buy guideAction',s.gold<45))
  const food=row(39,'Cooked River Trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!paid))
- show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','Outfitter · '+gold(s.gold))
+ show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','General Store · '+gold(s.gold))
 }
 function graduation(){
  show('Ready for the road',art(39,'large')+'<p>Five Cooked River Trout are in your backpack. Use one when you need health.</p><p>'+esc(s.playerName)+', check Quests for your next adventure. Gather supplies, fight monsters and earn XP to grow stronger.</p><em>Stay on public paths and stop before playing.</em>',btn('Explore the map','finishLessons()'),'Training complete · '+s.role)
@@ -526,6 +529,7 @@ function show(title,body,actions='',tag='Realmwalker'){
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
+ portalScroll:[78,'Boss Portal Scroll',0],
  cooked:[39,'Cooked River Trout',0],
  woodHelm:[33,'Wooden helm',20],wizardHat:[34,'Wizard hat',20],leatherHelm:[35,'Leather helm',20],
  sword:[36,'Sword',12],staff:[37,'Staff',12],bow:[38,'Bow',12],
@@ -740,7 +744,7 @@ function makeItem(i,count=1,button){
  const [k,needs,amount]=r,old=lvl(s.craft)
  for(const [key,n] of Object.entries(needs))s[key]-=n*count
  const xp=skillXP('craft',amount)*count
- s[k]+=count;s.craft+=xp;progress('made',count)
+ giveItem(k,count);s.craft+=xp;progress('made',count)
  if(s.craftPin===k)s.craftPin=''
  sound('craft');draw()
  const unlocked=recipes.filter(([,,,gate])=>gate>old&&gate<=lvl(s.craft)).map(([key])=>items[key][1])
@@ -867,9 +871,9 @@ function workHit(){
   if(!h.o.training&&h.o.kind!=='forest'&&!window.realm.collect(h.o))return show('Already gathered','',btn('Map','hide()'))
   xp=gain(h.skill,(h.rock?oreXP:woodXP)[h.tier])
   if(h.o.kind==='forest')delete h.o.tier
-  if(!h.rock)s.bigLogs++
+  if(!h.rock)giveItem('bigLogs',1)
   if(h.o.training)s.lesson=h.rock?'bag':s.tally.angler?'rock':'fish'
-  progress(h.rock?'ore':'timber');s[k]+=count;draw()
+  progress(h.rock?'ore':'timber');giveItem(k,count);draw()
  }
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
@@ -899,7 +903,7 @@ function grantClassWeapon(){
  const k=classWeapons[s.role]
  if(!k||s.welcome==='claimed')return ''
  s.welcome='claimed'
- s[k]=1
+ if(!s[k])giveItem(k,1)
  return k
 }
 function worn(k){
@@ -932,6 +936,77 @@ function wearWeapon(k){
  draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
 }
 
+const bagSize=()=>15+s.extraSlots
+const bagUsed=()=>Object.keys(items).filter(k=>s[k]>0).length
+function bagFits(keys){
+ const needed=[...new Set(keys)].filter(k=>items[k]&&!s[k]).length
+ return !needed||bagUsed()+needed<=bagSize()
+}
+function giveItem(k,n){
+ if(!items[k]||bagFits([k]))s[k]+=n
+ else s.held[k]=(s.held[k]||0)+n
+}
+function deliverHeld(){
+ for(const [k,n] of Object.entries(s.held)){
+  if(items[k]&&bagFits([k])){s[k]+=n;delete s.held[k]}
+ }
+}
+function bagNotice(){
+ const held=Object.entries(s.held).map(([k,n])=>items[k][1]+' × '+n)
+ if(held.length)return notice('Held until space opens · '+held.join(', '))
+ return bagUsed()>=bagSize()?notice('Backpack full. Existing stacks still accept items.'):''
+}
+const diamondIcon='<i class="cutGem" aria-hidden="true"></i>'
+const diamonds=n=>'<span class="crystals">'+diamondIcon+n.toLocaleString()+'<span class="goldUnit"> diamonds</span></span>'
+const diamondPacks=[[100,'0.99'],[550,'4.99'],[1200,'9.99'],[2600,'19.99'],[7000,'49.99']]
+const offers=[
+ ...[[5,100],[10,180],[25,400],[50,700]].map(([slots,cost])=>({slots,cost,title:'+'+slots+' slots',icon:0})),
+ ...[['Food',39,{cooked:10}],['Potion',14,{potions:5,ether:5}],['Crafting',18,{logs:10,ores:5,gems:2}]].flatMap(([name,icon,base])=>
+  [['Small',1,30],['Medium',3,75],['Large',7,150]].map(([size,mult,cost])=>({
+   title:size+' '+name.toLowerCase()+' pack',icon,cost,group:name,
+   contents:Object.fromEntries(Object.entries(base).map(([k,n])=>[k,n*mult]))
+  }))),
+ {title:'Boss Portal Scroll',icon:78,cost:50,contents:{portalScroll:1}}
+]
+let pendingOffer=null
+const packText=o=>o.slots?'Permanent backpack expansion · '+bagSize()+' → '+(bagSize()+o.slots)+' slots':o.icon===78?'Fight one active boss within 10 miles. The scroll is consumed when combat begins.':Object.entries(o.contents).map(([k,n])=>items[k][1]+' × '+n).join(' · ')
+function marketView(){
+ pendingOffer=null
+ const cards=group=>'<div class="bundleGrid">'+offers.map((o,i)=>{
+  if((o.group||(o.slots?'Inventory':'Portal'))!==group)return ''
+  return btn(art(o.icon)+'<strong>'+o.title+'</strong>'+diamonds(o.cost),'reviewOffer('+i+')','bundle')
+ }).join('')+'</div>'
+ return '<section class="premium"><h3>Diamond packs</h3><div class="diamondPacks">'+diamondPacks.map(([n,usd])=>'<div>'+diamonds(n)+'<strong>$'+usd+'</strong></div>').join('')+'</div><p>USD price preview · Real payments are off.</p>'+testWallet()+
+ '<h3>Inventory · '+bagUsed()+' / '+bagSize()+' slots</h3>'+cards('Inventory')+
+ ['Food','Potion','Crafting'].map(k=>'<h3>'+k+' packs</h3>'+cards(k)).join('')+
+ '<h3>Boss portals</h3>'+row(78,'Boss Portal Scroll','One remote fight within 10 miles',btn(diamonds(50),'reviewOffer(13)','buy'))+
+ (s.portalScroll?btn('Find bosses · '+s.portalScroll+' scrolls','portalList()',''):'')+'</section>'
+}
+function testWallet(){
+ return s.testGrant?'<em>Test diamonds · Saved on this device</em>':btn('Claim 500 free test diamonds','claimTestDiamonds()','primary')
+}
+function claimTestDiamonds(){
+ if(s.testGrant||s.lesson)return
+ s.testGrant=true;s.diamonds+=500;draw();panel('market','500 test diamonds added. No charge.')
+}
+function reviewOffer(i){
+ const o=offers[i]
+ if(!o)return
+ pendingOffer=i
+ enterMenu('offer',()=>reviewOffer(i))
+ const why=s.diamonds<o.cost?'Need '+(o.cost-s.diamonds)+' more diamonds':o.contents&&!bagFits(Object.keys(o.contents))?'Free up backpack slots first':''
+ show(o.title,art(o.icon,'large')+'<p>'+packText(o)+'</p><p>'+diamonds(s.diamonds)+' available</p>'+notice(why),btn('Buy · '+diamonds(o.cost),'purchaseOffer('+i+')','primary',!!why)+btn('Back to Market',"panel('market')",''),'Diamond Market')
+}
+function purchaseOffer(i){
+ const o=offers[i]
+ if(!o||pendingOffer!==i||s.lesson||s.diamonds<o.cost||o.contents&&!bagFits(Object.keys(o.contents)))return
+ pendingOffer=null
+ s.diamonds-=o.cost
+ if(o.slots)s.extraSlots+=o.slots
+ else for(const [k,n] of Object.entries(o.contents))giveItem(k,n)
+ sound('reward');draw();panel('market',o.title+' purchased · '+s.diamonds+' diamonds left')
+}
+
 let counter={mode:'',key:'',qty:1}
 const coin=n=>'<span class="mint"><i aria-hidden="true">✦</i>'+n.toLocaleString()+'<span class="goldUnit"> gold</span></span>'
 const shopPrice=k=>k==='cooked'?50:prices[k]
@@ -950,12 +1025,13 @@ function refreshMerchant(){
 setInterval(refreshMerchant,1000)
 document.addEventListener('visibilitychange',refreshMerchant)
 function tradeLimit(k){
- if(counter.mode==='market')return sellable(k)
+ if(counter.mode==='sell')return sellable(k)
+ if(!bagFits([k]))return 0
  const affordable=Math.floor(s.gold/shopPrice(k))
  return uniqueStock(k)?Math.min(affordable,s[k]?0:1):affordable
 }
 function displayStock(mode,msg){
- const selling=mode==='market',slot=rotationSlot()
+ const selling=mode==='sell',slot=rotationSlot()
  const keys=selling?Object.keys(items).filter(k=>items[k][2]&&sellable(k)>0):shopKeys(slot)
  if(counter.mode!==mode||!keys.includes(counter.key))counter={mode,key:keys[0],qty:1}
  counter.slot=slot
@@ -970,11 +1046,11 @@ function displayStock(mode,msg){
  return '<section class="storefront">'+clock+(note?'<div role="status" class="receipt">'+note+'</div>':'')+(keys.length?'<div id="stockGrid">'+tiles+'</div><div id="checkout">'+checkoutView()+'</div>':'<p>No spare items to sell. Equipped gear stays with you.</p>')+'</section>'
 }
 function checkoutView(){
- const {mode,key:k}=counter,selling=mode==='market',limit=tradeLimit(k)
+ const {mode,key:k}=counter,selling=mode==='sell',limit=tradeLimit(k)
  const [icon,name,value]=items[k],unit=selling?value:shopPrice(k)
  const detail=selling?sellable(k)+' available · '+gold(value)+' each'+(worn(k)?' · Equipped copy kept':''):k==='cooked'?'Pack of 5 · Restores 20 HP per fish':k==='potions'?'Restores 45 HP':specialInfo[k]?specialInfo[k]:starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense · Head':'+4 defense · Chest'
  const qty=counter.qty=Math.max(1,Math.min(limit,counter.qty))
- const action=limit?(selling?'Sell':'Buy'):!selling&&uniqueStock(k)&&s[k]?'Owned':'Need '+gold(unit-s.gold)
+ const action=limit?(selling?'Sell':'Buy'):!selling&&uniqueStock(k)&&s[k]?'Owned':!bagFits([k])?'Bag full':'Need '+gold(unit-s.gold)
  const controls=selling||!uniqueStock(k)?`<div class="stockQty"><button aria-label="Decrease quantity" onclick="changeStock(-1)" ${qty<=1?'disabled':''}>−</button><strong>${qty}</strong><button aria-label="Increase quantity" onclick="changeStock(1)" ${qty>=limit?'disabled':''}>+</button><button onclick="changeStock(Infinity)" ${qty>=limit?'disabled':''}>Max</button></div>`:''
  return `<div class="stockInfo">${art(icon)}<div><strong>${name}</strong><span>${detail}</span></div></div><div class="stockOrder">${controls}${btn(action+(limit?' '+coin(qty*unit):''),'tradeStock()','primary pay',!limit)}</div>`
 }
@@ -991,7 +1067,7 @@ function tradeStock(){
  const {mode,key,qty}=counter
  if(mode==='shop'&&counter.slot!==rotationSlot())return panel('shop','Offers refreshed. Check the new selection.')
  if(s.lesson||!Number.isSafeInteger(qty)||qty<1||qty>tradeLimit(key))return
- if(mode==='market')sell(key,false,qty)
+ if(mode==='sell')sell(key,false,qty)
  else buy(key,qty)
 }
 function openInnMenu(open){
@@ -1017,8 +1093,8 @@ function closeInnTrade(){
 }
 $('innTrade').addEventListener?.('cancel',event=>{event.preventDefault();innBack()})
 function panel(id,msg=''){
- const trading=['shop','market','guild'].includes(id)&&inInn(visit)&&!s.lesson
- if((!trading||visit?.menu)&&['shop','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
+ const trading=['shop','sell','market','guild'].includes(id)&&inInn(visit)&&!s.lesson
+ if((!trading||visit?.menu)&&['shop','sell','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
  if(id==='gps'||id==='bag')enterMenu(id,()=>panel(id))
  if(!trading||visit?.menu)page=id
  if(id==='shop'&&['shop','supplies'].includes(s.lesson))return lessonOutfitter()
@@ -1031,20 +1107,21 @@ function panel(id,msg=''){
    const grid=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",k===target?'slot guideAction':'slot',k!==target)).join('')
    return show('Backpack',notice(guided?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, Raw River Trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',guided?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
   }
-  show('Backpack',notice(msg)+recipePin()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap gear to equip or remove it. A checkmark means it’s equipped.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
+  show('Backpack',notice(msg)+bagNotice()+recipePin()+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.min(50,Math.max(0,bagSize()-slots.length)))+'</div><p>Tap gear to equip or remove it. A checkmark means it’s equipped.</p>',btn('Sell items',"panel('sell')",'')+btn('Diamond Market',"panel('market')"),gold(s.gold)+' • '+slots.length+' / '+bagSize()+' slots')
  }
  if(id==='skills')return skillPanel()
 
- if(['shop','market','guild'].includes(id)){
-  const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
+ if(['shop','sell','market','guild'].includes(id)){
+  const tabs='<div class="tabs">'+[['shop','General Store'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",(id===k||id==='sell'&&k==='shop')?'active':'')).join('')+'</div>'
   let body=''
-  if(id!=='guild')body=displayStock(id,msg)
+  if(id==='market')body=notice(msg)+marketView()
+  if(id==='shop'||id==='sell')body='<div class="storeSwitch">'+btn('Buy',"panel('shop')",id==='shop'?'active':'')+btn('Sell',"panel('sell')",id==='sell'?'active':'')+'</div>'+displayStock(id,msg)
   if(id==='guild'){
    body='<p>Join one guild at a time. Earn 25% more XP in its specialty. Switch freely.</p>'
    for(const [k,i,n] of skills)body+=row(i,guilds[k],n,btn(s.guild===k?'Joined':'Join',"join('"+k+"')",'buy',s.guild===k))
   }
-  const title=id==='shop'?'Shop':id==='market'?'Marketplace':'Guild hall'
-  const tag=id==='guild'?gold(s.gold)+' • Level '+level():title+' '+coin(s.gold)
+  const title=id==='market'?'Market':id==='guild'?'Guild hall':'General Store'
+  const tag=id==='guild'?gold(s.gold)+' • Level '+level():id==='market'?'Market '+diamonds(s.diamonds):'Gold '+coin(s.gold)
   const priorScroll=msg?($('stockGrid')?.scrollTop||0):0
   const stock=tabs+(id==='guild'?notice(msg):'')+body
   if(trading){
@@ -1067,6 +1144,7 @@ const skillXP=(k,x)=>Math.round(x*(s.guild===k?1.25:1))
 function gain(k,x){const xp=skillXP(k,x);s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k,qty=1){
+ if(!s.lesson&&!bagFits([k]))return panel('shop','Backpack full. Free a slot first.')
  if(!Number.isSafeInteger(qty)||qty<1||(s.lesson||uniqueStock(k))&&qty!==1)return
  if(s.lesson){
   if(s.lesson!=='supplies'||k!==(s.lessonHatPaid?'cooked':lessonHat()))return
@@ -1095,7 +1173,7 @@ function sell(k,one=false,amount=Infinity){
  const count=Math.min(sellable(k),one?1:amount),total=count*items[k][2]
  if(!total)return
  sound('coin');s.gold+=total;s[k]-=count;draw()
- panel(one?'bag':'market','Sold '+items[k][1]+' × '+count+' for '+gold(total)+'.')
+ panel(one?'bag':'sell','Sold '+items[k][1]+' × '+count+' for '+gold(total)+'.')
 }
 function sellGear(k){
  return !s.lesson&&sellable(k)?btn('Sell one · '+gold(items[k][2]),"sell('"+k+"',true)",'buy'):''
@@ -1130,6 +1208,7 @@ function equip(k){
 }
 
 function item(k){
+ if(k==='portalScroll')return portalList()
  if(k!=='bigLogs')enterMenu('item',()=>s[k]?item(k):panel('bag'))
  if(goblinHats.includes(k)){
   const wear=hatClass[k]===s.role?btn(s.head===k?'Remove':'Equip',"equip('"+k+"')"):''
@@ -1137,10 +1216,10 @@ function item(k){
  }
 
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
- if(catches.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>Cook at a campfire to restore '+fishHP[catches.indexOf(k)]+' HP per meal.'+'</p>',btn('Campfire','campPanel()')+btn('Market',"panel('market')",''))
+ if(catches.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>Cook at a campfire to restore '+fishHP[catches.indexOf(k)]+' HP per meal.'+'</p>',btn('Campfire','campPanel()')+btn('Sell',"panel('sell')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=isArmor(k)
- show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+'+defenses[plates.indexOf(k)]+' defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
+ show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+'+defenses[plates.indexOf(k)]+' defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Sell',"panel('sell')"))+btn('Back',"panel('bag')",''))
 }
 
 const restores={...Object.fromEntries(meals.map((key,i)=>[key,fishHP[i]])),bandages:20,potions:45,ether:40}
@@ -1553,7 +1632,7 @@ function gather(){
   wakePool(h.o.id,h.stock.refill)
  }
  const tier=h.stock.types[h.stock.left],key=catches[tier]
- s[key]++;progress('angler',1);const xp=gain('fishing',fishXP[tier]);draw()
+ giveItem(key,1);progress('angler',1);const xp=gain('fishing',fishXP[tier]);draw()
  fishingPhase(h,'reeling','On the hook!')
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
@@ -1561,6 +1640,67 @@ function gather(){
   if(!h.stock.left)setTimeout(()=>{if(h===harvest&&$('sheet').open)hide()},1550)
  },1150)
 }
+let portalSearch=null
+const portalRadius=16093.44
+function portalOpen(p){
+ return !!p&&portalSearch===p&&$('sheet').open&&!!document.querySelector?.('#portalResults')
+}
+function portalRemaining(p){
+ const sec=Math.max(0,Math.ceil(((p.slot+1)*period-Date.now())/1000))
+ return Math.floor(sec/3600)+'h '+String(Math.floor(sec/60)%60).padStart(2,'0')+'m '+String(sec%60).padStart(2,'0')+'s'
+}
+function portalList(msg=''){
+ enterMenu('portal',()=>portalList())
+ const p=portalSearch={slot:cycle(),sites:new Map()}
+ show('Boss portals',notice(msg)+'<p>Within 10 miles · '+s.portalScroll+' scrolls</p><em>One scroll is spent when the battle starts.</em><div id="portalStatus" role="status"></div><div id="portalResults"></div>',btn('Search again','portalList()',''),'Boss Portal Scroll')
+ const status=$('portalStatus')
+ if(!s.portalScroll||!validFix()||engaged()){
+  status.textContent=!s.portalScroll?'No scrolls left.':engaged()?'Finish your current encounter first.':'Waiting for precise GPS. Try again with a fresh fix.'
+  return
+ }
+ const alive=()=>portalOpen(p)&&cycle()===p.slot
+ const results=(sites,done,total,missed)=>{
+  if(!alive())return
+  const list=sites.filter(o=>window.realm.range(o)<=portalRadius&&bossFor(o.id)).sort((a,b)=>window.realm.range(a)-window.realm.range(b))
+  p.sites=new Map(list.map(o=>[o.id,o]))
+  status.textContent=list.length+' bosses · '+(done<total?'Searching '+Math.round(done/total*100)+'%':missed?'Partial coverage · retry for missing areas':'Search complete')
+  $('portalResults').innerHTML=list.map(o=>{
+   const b=bossFor(o.id)
+   return row(b.icon,b.name+' · Lv '+b.level,esc(o.label||'The Golden Stag')+' · '+(window.realm.range(o)/1609.344).toFixed(2)+' mi<br><span class="siegeTime">'+portalRemaining(p)+'</span> left',btn('View',"portalPreview('"+o.id+"')",'buy'))
+  }).join('')
+ }
+ window.realm.portalSites(alive,results).catch(()=>{if(alive())status.textContent='Map unavailable. Try again once the map loads.'})
+}
+setInterval(()=>{
+ const p=portalSearch
+ if(!p||document.hidden||!$('sheet').open)return
+ if(cycle()!==p.slot&&portalOpen(p))return portalList('A new siege has begun.')
+ document.querySelectorAll('.siegeTime').forEach(el=>el.textContent=portalRemaining(p))
+},1000)
+function portalTarget(id){
+ const p=portalSearch,o=p?.sites.get(id)
+ if(!o||p.slot!==cycle()||!validFix()||!s.portalScroll||engaged()||!(window.realm.range(o)<=portalRadius))return null
+ return bossFor(id)
+}
+function portalPreview(id){
+ const b=portalTarget(id)
+ if(!b)return portalList('That portal is unavailable. Your scroll is safe.')
+ portalSearch.selected=id
+ enterMenu('portalPreview',()=>portalPreview(id))
+ show(b.name+' · Lv '+b.level,art(b.icon,'large')+'<p>'+esc(portalSearch.sites.get(id).label||'The Golden Stag')+'<br><span class="siegeTime">'+portalRemaining(portalSearch)+'</span> left · '+bossMoves[b.icon]+'</p>'+notice(incomingDamage({...b,turn:0,guard:true})>=maxHP()?'Lethal even with Brace':'Combat Lv '+lvl(s.combat))+'<p>Retreating will not return the scroll.</p>',btn('Fight · 1 scroll',"enterPortal('"+id+"')")+btn('Back','portalList()',''),'Remote encounter')
+}
+function enterPortal(id){
+ if(!portalSearch||portalSearch.selected!==id)return
+ const boss=portalTarget(id)
+ if(!boss)return portalList('This fight is unavailable. No scroll spent.')
+ portalSearch=null
+ if(visit?.menu)closeInnTrade()
+ hide()
+ s.portalScroll--
+ spawn({...boss,remote:true})
+ battle()
+}
+
 function challenge(){
  const boss=bossFor(active.id)
  if(!boss||!inReach(active)||engaged())return visitSite(active)
@@ -1600,7 +1740,7 @@ function cookFish(i,all=false){
  const key=catches[i],meal=meals[i]
  if(!campingHere()||!key||!s[key])return campPanel()
  const count=all?s[key]:1,xp=cookXP(i)*count
- s[key]-=count;s[meal]+=count;s.cooking+=xp
+ s[key]-=count;giveItem(meal,count);s.cooking+=xp
  sound('reward');draw()
  campPanel('+'+count+' '+items[meal][1]+' · +'+xp+' Cooking XP')
 }
@@ -1860,7 +2000,7 @@ function victory(f){
   progress('boss');s.wins[f.id]=cycle()
   loot.push(['gems',2],['ores',3])
  }
- for(const [k,n] of loot)s[k]+=n
+ for(const [k,n] of loot)giveItem(k,n)
  if(f.training)s.lesson='fish'
  s.kills++;s.foe=null
  delayEnemy(!!(campingHere()&&camp.lure));draw();window.realm.repaint()
@@ -2155,7 +2295,7 @@ function tavernDrops(){
 function rollLoot(id){
  if(cooldown(id))return []
  const loot=tavernDrops()
- for(const [k,n] of loot)s[k]+=n
+ for(const [k,n] of loot)giveItem(k,n)
  progress('knocks');s.claims[id]=Date.now()+300000
  for(const [k,t] of Object.entries(s.claims))if(t<=Date.now())delete s.claims[k]
  draw();return loot
@@ -2163,16 +2303,16 @@ function rollLoot(id){
 const lootNotes={
  fish:'Cook at a campfire to make Cooked River Trout. Each cooked fish restores 20 HP.',
  ...Object.fromEntries(goblinHats.map(k=>[k,hatClass[k]+' only. +5 Combat while equipped. Replaces your current headgear.'])),
- gold:'Spend gold at the Outfitter on armor and healing draughts.',
- bones:'Animal bones collected after battle. Sell them at the marketplace for gold.',
+ gold:'Spend gold at the General Store on armor and healing draughts.',
+ bones:'Animal bones collected after battle. Sell them at the General Store for gold.',
  pelts:'Thick wolf hide. Craft one pelt into a bandage, or combine two pelts with six iron ore to make Warden plate.',
- meat:'Raw wolf meat. You can sell it at the marketplace. It cannot be eaten raw.',
+ meat:'Raw wolf meat. You can sell it at the General Store. It cannot be eaten raw.',
  bandages:'Use a bandage from your backpack to recover 20 HP.',
  potions:'Drink a healing draught to recover 45 HP. You can also use one during battle.',
  ether:'Drink this potion from your backpack to restore 40 mana.',
  logs:'Use oak logs to craft a Warden helm or a healing draught. Campfires use Big Logs instead.',
  ores:'Use three iron ore and one oak log for a Warden helm, or six ore and two pelts for Warden plate.',
- gems:'Turn a gem into a mana potion with Crafting, or sell it at the marketplace.'
+ gems:'Turn a gem into a mana potion with Crafting, or sell it at the General Store.'
 }
 function inspectDrop(k){
  if(!Object.prototype.hasOwnProperty.call(lootNotes,k))return
