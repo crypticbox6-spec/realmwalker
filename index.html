@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="87"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="88"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -579,7 +579,8 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 .fieldLesson #coachText{font-size:14px}
 #retryTraining{display:block;margin:8px auto 0;pointer-events:auto}
 #retryTraining[hidden],#lessonPin[hidden],html:not(.fieldLesson) #lessonPin{display:none}
-#lessonPin{position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;z-index:2;border:2px solid #ffe497;border-radius:50%;background:transparent;padding:0;box-shadow:0 0 0 3px #48310c65,0 0 15px #ffd864aa;animation:lessonPulse 1.25s ease-in-out infinite}
+/* Transparent tap area above the tutorial model or resource. */
+#lessonPin{appearance:none;-webkit-appearance:none;position:absolute;transform:translate(-50%,-50%);aspect-ratio:1;z-index:2;border:2px solid #ffe497;border-radius:50%;background:transparent;padding:0;box-shadow:0 0 0 3px #48310c65,0 0 15px #ffd864aa;animation:lessonPulse 1.25s ease-in-out infinite}
 #lessonPin:before{content:'▼';position:absolute;top:-26px;left:50%;transform:translateX(-50%);font-size:20px;color:#ffe486;text-shadow:0 1px 4px #281302}
 @keyframes lessonPulse{50%{box-shadow:0 0 0 8px #fff0ac4f,0 0 24px #ffcb54}}
 @media(prefers-reduced-motion:reduce){#lessonPin{animation:none}}
@@ -969,7 +970,7 @@ dialog button.primary .crystals{color:#b7f7ff}
 }
 button:focus-visible,input:focus-visible,select:focus-visible{outline-color:#ffcf72}
 button:active:not(:disabled){filter:brightness(1.2)}
-.notice,#coach,.fieldLesson #coach,.speech,#lessonPin,.guideHead,#recovery,#commands #combatTip{color:#ffe2ad;border:1px solid #b17a47;background:var(--binding);border-radius:10px;box-shadow:var(--lift)}
+.notice,#coach,.fieldLesson #coach,.speech,.guideHead,#recovery,#commands #combatTip{color:#ffe2ad;border:1px solid #b17a47;background:var(--binding);border-radius:10px;box-shadow:var(--lift)}
 .wardrobe select,.nameField input,.wardrobe .swatch input,.guideSelect select{background-color:#190e0a;color:#ffebcc;border-color:#a77546;border-radius:7px;box-shadow:var(--recess)}
 .slot,.skillTile,.skillTile:first-child,.wearSlot,#sheet .recipeCard,#innTrade .recipeCard,.diamondPacks div,.bundleGrid .bundle{
  background:radial-gradient(ellipse at 50% 15%,#68432999,#1d0f0cd6),var(--leather);border:1px solid #956338;box-shadow:inset 0 0 0 2px #1a0a07,0 2px 5px #09020270;color:#ffe9bf;border-radius:10px
@@ -1122,5 +1123,5 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
 <div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=87"></script><script src="link.js?v=87"></script><script src="game.js?v=87"></script>
+<script src="map.js?v=88"></script><script src="link.js?v=88"></script><script src="game.js?v=88"></script>
 </html>
