@@ -2438,7 +2438,7 @@ function hearth(){
    v.lastRest=null
    return false
   }
-  // Twenty seated ticks restore a full HP bar. Mana retains its original rate.
+  // Twenty seated ticks fill both health and mana.
   const now=Date.now()
   if(v.lastRest==null||now<v.lastRest)v.lastRest=now
   const ticks=Math.floor((now-v.lastRest)/6000)
@@ -2447,7 +2447,7 @@ function hearth(){
   const cap=maxHP(),points=(v.hpRemainder||0)+cap*5*ticks
   s.hp=Math.min(cap,hp+Math.floor(points/100))
   v.hpRemainder=s.hp===cap?0:points%100
-  s.mana=Math.min(100,mp+ticks)
+  s.mana=Math.min(100,mp+5*ticks)
  }else{
   if(paused||!campingHere())return false
   s.hp=Math.min(maxHP(),hp+Math.ceil(maxHP()/10))
@@ -2478,7 +2478,11 @@ function updateInn(){
  paintInnMeter('innMP',s.mana,100,mp)
  for(const id of ['questBadge','craftBadge'])if($('inn'+id))$('inn'+id).hidden=$(id).hidden
  const seated=!!v.view.dataset.seated
- $('resting').textContent=!seated?'Sit to recover · Full HP within 2 min':!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':s.hp>=maxHP()?'HP full · Recovering mana':'Full HP in '+clockText(Math.max(0,6000*Math.ceil(((maxHP()-s.hp)*100-(v.hpRemainder||0))/(5*maxHP()))-(Date.now()-v.lastRest)))
+ const hpTicks=Math.ceil(((maxHP()-s.hp)*100-(v.hpRemainder||0))/(5*maxHP()))
+ const mpTicks=Math.ceil((100-s.mana)/5)
+ const remaining=Math.max(hpTicks,mpTicks)
+ const bars=hpTicks&&mpTicks?'HP & MP':hpTicks?'HP':'MP'
+ $('resting').textContent=!seated?'Sit to restore HP & MP · 2 min':!ready?'Recovery paused':!remaining?'Fully restored':'Full '+bars+' in '+clockText(Math.max(0,6000*remaining-(Date.now()-v.lastRest)))
  const wait=cooldown(v.site.id),near=inReach(v.site)&&!bossFor(v.site.id)
  if(wait&&!v.view.dataset.opened)v.view.dataset.empty='1'
  else delete v.view.dataset.empty
