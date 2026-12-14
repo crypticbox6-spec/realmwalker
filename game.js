@@ -1309,10 +1309,26 @@ function hearth(){
  if(s.hp!==hp||s.mana!==mp)draw()
  return true
 }
+function innMeter(key,label){
+ return `<div class="innMeter ${key}"><div class="innFill" id="${key}Fill"></div><span class="innShine" id="${key}Shine"></span><strong>${label}</strong><span id="${key}Value"></span><span class="innGain" id="${key}Gain"></span></div>`
+}
+function paintInnMeter(key,value,max,before){
+ const fill=$(key+'Fill'),gain=$(key+'Gain'),shine=$(key+'Shine')
+ const delta=value-before
+ fill.style.width=(100*value/max)+'%'
+ $(key+'Value').textContent=value+' / '+max
+ gain.textContent=delta>0?'+'+delta:value===max?'✓':''
+ if(delta<=0||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return
+ shine.animate?.([{transform:'translateX(-115%)'},{transform:'translateX(405%)'}],{duration:820,easing:'ease-in-out'})
+ gain.animate?.([{opacity:0,transform:'translateY(4px)'},{opacity:1,transform:'none',offset:.24},{opacity:1}],640)
+}
 function updateInn(){
+ const hp=s.hp,mp=s.mana
  const ready=hearth(),v=visit
  if(!inInn(v))return
- $('resting').textContent=(ready?'Resting':'Recovery paused')+' · '+s.hp+' HP · '+s.mana+' MP'
+ paintInnMeter('innHP',s.hp,maxHP(),hp)
+ paintInnMeter('innMP',s.mana,100,mp)
+ $('resting').textContent=!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':s.hp>=maxHP()?'Restoring mana':s.mana>=100?'Restoring health':'Restoring health and mana'
  const wait=cooldown(v.site.id),near=inReach(v.site)&&!bossFor(v.site.id)
  if(!wait&&v.phase==='seated'&&v.view.dataset.opened){delete v.view.dataset.opened;$('drops').innerHTML=''}
  const action=$('innAction')
@@ -1333,6 +1349,7 @@ function innView(o){
  sheet.classList.add('duel','innScene')
  $('content').innerHTML=`<div class="innBackdrop" style="background-image:url(tavern.webp)"></div>
  <canvas id="innStage" aria-label="The Golden Stag tavern"></canvas>
+ <div class="innVitals" aria-label="Recovery">${innMeter('innHP','HP')}${innMeter('innMP','Mana')}</div>
  <div class="innTitle"><small>${esc(o.label||'Wayside tavern')}</small><h2>The Golden Stag</h2><div id="resting"></div></div>
  <div class="innMenu"><div id="drops" aria-live="polite"></div><div id="timer" role="status"></div>
  <button class="primary" id="innAction" onclick="tapTavern()">Knock on the door</button>

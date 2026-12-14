@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="45"><meta charset="utf-8">
+<html lang="en" data-release="46"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -621,6 +621,26 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 #sheet.recap.siege{background-blend-mode:normal,soft-light;background-color:#462b36}
 .innMenu #innAction[hidden]{display:none}
 @media(orientation:landscape){#sheet.duel.siege{background-position:center 35%}}
+.innVitals{position:absolute;z-index:1;pointer-events:none;transform:translate(-50%,-100%);left:var(--headX,44%);top:var(--headY,29%);width:168px;padding:4px;display:grid;gap:3px;border:1px solid #ebc58894;border-radius:13px;background:#140e13e8;box-shadow:0 3px 12px #12070285}
+.innMeter{position:relative;isolation:isolate;overflow:hidden;border-radius:8px;background:#241a20;display:grid;grid-template-columns:39px 1fr 30px;align-items:center;padding:0 6px;height:19px;font:750 11px/1 var(--ui);font-variant-numeric:tabular-nums;color:white;text-shadow:0 1px 3px #000,0 0 3px #000}
+.innMeter strong{text-align:left;font-size:10px;text-transform:uppercase}
+.innFill,.innShine{position:absolute;inset:0 auto 0 0;z-index:-1}
+.innFill{background:linear-gradient(#ff8068,#c53233 60%,#9d252b);transition:width .68s ease-out;box-shadow:inset -1px 0 #fffb}
+.innMP .innFill{background:linear-gradient(#59cdff,#177cd2 55%,#1759a5)}
+.innShine{width:34%;transform:translateX(-115%);background:linear-gradient(104deg,transparent,#afffccbb 45%,#ffffffdc 53%,transparent 95%)}
+.innMP .innShine{background:linear-gradient(104deg,transparent,#7ff8ffcc 45%,#ffffffdc 53%,transparent 95%)}
+.innGain{color:#b1ffba;text-align:right;font-weight:850}
+.innMP .innGain{color:#bdfaff}
+@media(prefers-reduced-motion:reduce){.innFill{transition:none}}
+@media(orientation:portrait) and (max-height:735px){
+ .innTitle{padding:4px;top:calc(var(--safeT) + 5px)}
+ .innTitle small{display:none}
+ .innTitle h2{font-size:17px;margin:0}
+}
+@media(orientation:landscape){
+ .innVitals{left:var(--headX,26%);width:148px}
+ .innMeter{height:16px;font-size:10px}
+}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -642,5 +662,5 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=45"></script><script src="game.js?v=45"></script>
+<script src="map.js?v=46"></script><script src="game.js?v=46"></script>
 </html>
