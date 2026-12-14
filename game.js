@@ -163,13 +163,16 @@ const effects=(()=>{
 })()
 const sound=effects.play
 
-const s={cooked:0,woodHelm:0,wizardHat:0,leatherHelm:0,rawFish:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
+const s={cooking:0,cooked:0,woodHelm:0,wizardHat:0,leatherHelm:0,sword:0,staff:0,bow:0,weapon:'',bones:0,meat:0,camping:0,bigLogs:0,tally:{},rewarded:{},wildDistance:0,dry:0,range:0,magic:0,bossing:0,craft:0,mining:0,mana:100,ether:1,bandages:0,ores:0,gems:0,claims:{},hp:100,wood:0,combat:0,fishing:0,travel:0,gold:0,logs:0,pelts:0,fish:0,potions:3,head:0,body:0,helm:0,armor:0,guild:'',distance:0,rolls:0,kills:0,wins:{},foe:null}
 // Retire pre-reset saves. Older tabs can only write to the retired keys.
 try{localStorage.removeItem('realmwalker.road.1')}catch{}
 try{sessionStorage.removeItem('realmwalker.fire.1')}catch{}
 let existing
 try{existing=JSON.parse(localStorage.getItem(key));Object.assign(s,existing)}catch{}
 if(!existing)s.lesson='create'
+// Merge legacy goblin fish into the same stack as fresh catches.
+if(Number.isSafeInteger(s.rawFish)&&s.rawFish>0)s.fish+=s.rawFish
+delete s.rawFish
 for(const k of ['melee','magic','range']){
  s.combat+=s[k]||0;delete s[k]
  if(s.guild===k)s.guild='combat'
@@ -191,7 +194,7 @@ const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const kitCells={2:5,15:6,33:8,34:7,36:9,37:10,38:11}
 const gearArt=(cell,cls='',color='')=>'<span aria-hidden="true" class="art kitArt '+cls+(color?' dyed':'')+'" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%;'+(color?'--dye:'+color:'')+'"></span>'
-const art=(i,cls='')=>kitCells[i]!==undefined?gearArt(kitCells[i],cls):i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
+const art=(i,cls='')=>[12,39,40].includes(i)?'<span aria-hidden="true" class="art cookArt '+cls+'" style="background-position:'+(i===12?0:i===39?50:100)+'% 50%"></span>':kitCells[i]!==undefined?gearArt(kitCells[i],cls):i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
@@ -279,7 +282,7 @@ const lessons={
  weapon:[0,'Backpack','Find your new class weapon. Tap it, then choose Equip.'],
  character:[2,'Character','Open Character, then Equipment to see what you are wearing.'],
  headgear:[0,'Backpack','Tap the Warden helm, then Equip to put it on.'],
- supplies:[3,'Shop','Spend your quest gold on a helm and five cooked trout.']
+ supplies:[3,'Shop','Spend your quest gold on a helm and five Cooked River Trout.']
 }
 const trainingQuests=[
  ['First timber','Chop down an oak',23,100,25],
@@ -340,7 +343,7 @@ function resumeLesson(){
  if(!tip)return
  $('coach').hidden=false
  $('coachTitle').textContent=tip[1]
- $('coachText').textContent=stage==='supplies'&&s.helm?'Buy five cooked trout for 50 gold.':tip[2]
+ $('coachText').textContent=stage==='supplies'&&s.helm?'Buy five Cooked River Trout for 50 gold.':tip[2]
  document.querySelectorAll('footer nav button').forEach((b,i)=>{
   b.disabled=i!==tip[0];b.classList.toggle('guided',i===tip[0])
  })
@@ -363,13 +366,13 @@ function turnIn(i){
 }
 function lessonOutfitter(){
  const preview=s.lesson==='shop'
- const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!s.helm?'Buy the Warden helm for +2 defense. Equip it from your backpack.':'Buy five cooked trout for 50 gold. Each restores 20 HP.'
+ const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!s.helm?'Buy the Warden helm for +2 defense. Equip it from your backpack.':'Buy five Cooked River Trout for 50 gold. Each restores 20 HP.'
  const helm=row(15,'Warden helm','+2 defense',s.helm?'<span class="done">Owned</span>':btn('45 g',"buy('helm')",'buy guideAction',preview))
- const food=row(12,'Cooked trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!s.helm))
+ const food=row(39,'Cooked River Trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!s.helm))
  show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','Outfitter · '+gold(s.gold))
 }
 function graduation(){
- show('Ready for the road',art(12,'large')+'<p>Five cooked trout are in your backpack. Use one when you need health.</p><p>'+esc(s.playerName)+', check Quests for your next adventure. Gather supplies, fight monsters and earn XP to grow stronger.</p><em>Stay on public paths and stop before playing.</em>',btn('Explore the map','finishLessons()'),'Training complete · '+s.role)
+ show('Ready for the road',art(39,'large')+'<p>Five Cooked River Trout are in your backpack. Use one when you need health.</p><p>'+esc(s.playerName)+', check Quests for your next adventure. Gather supplies, fight monsters and earn XP to grow stronger.</p><em>Stay on public paths and stop before playing.</em>',btn('Explore the map','finishLessons()'),'Training complete · '+s.role)
 }
 function finishLessons(){
  if(s.lesson!=='complete')return
@@ -424,11 +427,11 @@ function show(title,body,actions='',tag='Realmwalker'){
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
- cooked:[12,'Cooked trout',0],
- woodHelm:[33,'Wooden helm',20],wizardHat:[34,'Wizard hat',20],leatherHelm:[35,'Leather helm',20],rawFish:[12,'Raw fish',8],
+ cooked:[39,'Cooked River Trout',0],
+ woodHelm:[33,'Wooden helm',20],wizardHat:[34,'Wizard hat',20],leatherHelm:[35,'Leather helm',20],
  sword:[36,'Sword',12],staff:[37,'Staff',12],bow:[38,'Bow',12],
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
- potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
+ potions:[14,'Healing draught',0],fish:[12,'Raw River Trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
  bigLogs:[13,'Big Logs',0],helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
 }
 const skills=[
@@ -439,7 +442,8 @@ const skills=[
  ['bossing',26,'Bossing','Defeat tavern bosses to gain XP and bonus boss damage.'],
  ['craft',27,'Crafting','Turn supplies into equipment or remedies.'],
  ['mining',28,'Mining','Tap a veined rock on the map and break it for ore.'],
- ['camping',29,'Camping','Light a fire with 10 Big Logs.']
+ ['camping',29,'Camping','Light a fire with 10 Big Logs.'],
+ ['cooking',40,'Cooking','Cook Raw River Trout at your campfire to make food that restores 20 HP.']
 ]
 const quests=[
  ['trail','First steps','Walk 100 m',5,100,20],
@@ -494,6 +498,10 @@ function makeItem(i){
  workshop(items[k][1]+' · +'+xp+' Crafting XP')
 }
 function skillInfo(index){
+ if(skills[index][0]==='cooking'){
+  enterMenu('skillInfo',()=>skillInfo(index))
+  return show('Cooking',art(40,'large')+bar(lvl(s.cooking)===100?100:s.cooking%100,100)+'<p>'+skills[index][3]+'</p>'+row(12,'Raw River Trout × '+s.fish,'One fish per serving')+row(39,'Cooked River Trout × '+s.cooked,'+'+cookXP()+' Cooking XP per serving'),btn('Campfire','campPanel()'),'Level '+lvl(s.cooking)+' · '+s.cooking+' XP')
+ }
  if(skills[index][0]==='camping')return campPanel()
  if(skills[index][0]==='craft')return workshop()
  enterMenu('skillInfo',()=>skillInfo(index))
@@ -625,7 +633,7 @@ function panel(id,msg=''){
   if(['bag','weapon','headgear'].includes(s.lesson)){
    const guided=s.lesson!=='bag',target=s.lesson==='headgear'?'helm':classWeapons[s.role]
    const grid=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",k===target?'slot guideAction':'slot',k!==target)).join('')
-   return show('Backpack',notice(guided?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',guided?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
+   return show('Backpack',notice(guided?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, Raw River Trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',guided?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
   }
   show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap gear to equip or remove it. A checkmark means it’s equipped.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
  }
@@ -635,7 +643,7 @@ function panel(id,msg=''){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
   let body=''
   if(id==='shop'&&!s.role&&s.welcome!=='claimed')body='<em>At Combat 5, choose a class to receive its weapon for free.</em>'
-  if(id==='shop')body+=row(12,'Cooked trout × 5','Restores 20 HP each',btn('50 g',"buy('cooked')",'buy',s.gold<50))
+  if(id==='shop')body+=row(39,'Cooked River Trout × 5','Restores 20 HP each',btn('50 g',"buy('cooked')",'buy',s.gold<50))
   if(id==='shop')for(const [k,cost] of Object.entries(prices)){
    const [i,n]=items[k],owned=k!=='potions'&&s[k]
    body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold))
@@ -656,8 +664,9 @@ function panel(id,msg=''){
  }
 }
 const prices={sword:25,staff:25,bow:25,helm:45,armor:100,potions:12}
-const guilds={camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
-function gain(k,x){const xp=Math.round(x*(s.guild===k?1.25:1));s[k]+=xp;return xp}
+const guilds={cooking:'Hearth Keepers',camping:'Ember Keepers',combat:'Iron Vigil',bossing:'Crown Hunters',craft:'Copper Hands',mining:'Deepdelvers',wood:'Greenwardens',fishing:'Tidecallers',travel:'Wayfinders'}
+const skillXP=(k,x)=>Math.round(x*(s.guild===k?1.25:1))
+function gain(k,x){const xp=skillXP(k,x);s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
 function buy(k){
  if(s.lesson&&(s.lesson!=='supplies'||k!==(s.helm?'cooked':'helm')))return
@@ -665,7 +674,7 @@ function buy(k){
   if(s.gold<50)return
   sound('coin');s.gold-=50;s.cooked+=5
   if(s.lesson)return lessonNext('complete')
-  draw();return panel('shop','Five cooked trout added to your backpack.')
+  draw();return panel('shop','Five Cooked River Trout added to your backpack.')
  }
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
  sound('coin');s.gold-=prices[k];s[k]++
@@ -696,7 +705,7 @@ const combatBonus=()=>goblinHats.includes(s.head)&&s[s.head]>0&&hatClass[s.head]
 const combatLabel=()=>lvl(s.combat)+(combatBonus()?' +5':'')
 function goblinLoot(random=Math.random){
  const loot=[['gold',1+Math.floor(random()*10)],['bones',1]]
- if(random()<.20)loot.push(['rawFish',1])
+ if(random()<.20)loot.push(['fish',1])
  for(const k of goblinHats)if(random()<.1)loot.push([k,1])
  return loot
 }
@@ -722,12 +731,13 @@ function item(k){
  }
 
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
+ if(k==='fish')return show(items.fish[1],art(12,'large')+'<p>Owned × '+s.fish+'<br>'+lootNotes.fish+'</p>',btn('Campfire','campPanel()')+btn('Market',"panel('market')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=k==='helm'||k==='armor'
  show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+4 defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
 
-const restores={cooked:20,fish:20,bandages:20,potions:45,ether:40}
+const restores={cooked:20,bandages:20,potions:45,ether:40}
 let recoveryRun=0
 function dismissRecovery(){
  recoveryRun++
@@ -1135,7 +1145,7 @@ function gather(){
  fishingPhase(h,'reeling','On the hook!')
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
-  fishingPhase(h,h.stock.left?'idle':'empty','+1 trout · +'+xp+' XP'+(h.stock.left?'':' · Spot cleared'))
+  fishingPhase(h,h.stock.left?'idle':'empty','+1 Raw River Trout · +'+xp+' XP')
   if(!h.stock.left)setTimeout(()=>{if(h===harvest&&$('sheet').open)hide()},1550)
  },1150)
 }
@@ -1173,13 +1183,28 @@ function toggleLure(){
  camp.lure=!camp.lure
  rememberCamp();window.realm.repaint();campPanel()
 }
+const cookXP=()=>skillXP('cooking',15)
+function cookTrout(all=false){
+ if(!campingHere()||!s.fish)return campPanel()
+ const count=all?s.fish:1,xp=cookXP()*count
+ s.fish-=count;s.cooked+=count;s.cooking+=xp
+ sound('reward');draw()
+ campPanel('+'+count+' Cooked River Trout · +'+xp+' Cooking XP')
+}
+function campKitchen(){
+ return '<section class="campKitchen"><strong>Cooking · Lv '+lvl(s.cooking)+' · '+s.cooking+' XP</strong>'+
+ row(12,'Raw River Trout × '+s.fish,'+'+cookXP()+' Cooking XP each')+
+ row(39,'Cooked River Trout × '+s.cooked,'Restores 20 HP each')+
+ '<div class="tabs"><button id="cookOne" class="primary" onclick="cookTrout()">Cook 1</button><button id="cookAll" onclick="cookTrout(true)">Cook all ('+s.fish+')</button></div>'+
+ (!s.fish?'<em>Catch a river trout or find one in goblin loot.</em>':'')+'</section>'
+}
 function campPanel(msg=''){
  enterMenu('campPanel',campPanel)
  const fire=currentCamp()
  show(fire?'Your campfire':'Camping',notice(msg)+
   '<div class="campScene">'+art(29,'large')+'</div><strong id="campTime"></strong><p id="campInfo"></p>'+
-  (fire?'<p>Within 65 m, recover HP and mana between fights. Lure mode attracts monsters every 10–20 seconds.</p><button id="lure" onclick="toggleLure()"></button><button class="primary" id="campFight" onclick="battle()"></button>':
-   '<p>Chop trees for Big Logs. Spend 10 to light a 15-minute fire at your location. Rest or lure monsters. Only taverns give gifts.</p><button class="primary" id="ignite" onclick="lightFire()">Light campfire · 10 Big Logs</button>'),
+  (fire?campKitchen()+'<p>Within 65 m, recover HP and mana between fights. Lure mode attracts monsters every 10–20 seconds.</p><button id="lure" onclick="toggleLure()"></button><button class="primary" id="campFight" onclick="battle()"></button>':
+   '<p>Chop trees for Big Logs. Spend 10 to light a 15-minute fire at your location. Cook trout, rest or lure monsters. Only taverns give gifts.</p><button class="primary" id="ignite" onclick="lightFire()">Light campfire · 10 Big Logs</button>'),
   btn('Return to map','hide()',''),'Camping · Lv '+lvl(s.camping)+' · '+s.camping+' XP')
  updateCampPanel()
 }
@@ -1196,6 +1221,8 @@ function updateCampPanel(){
  const near=campingHere()
  $('campTime').textContent=clockText(fire.expires-Date.now())+' left · Lure '+(fire.lure?(near?'on':'paused'):'off')
  $('campInfo').textContent=near?(engaged()?'Recovery paused during combat':s.hp+' / '+maxHP()+' HP · '+s.mana+' / 100 MP'):'Return within 65 m with GPS active.'
+ $('cookOne').disabled=!near||!s.fish
+ $('cookAll').disabled=!near||s.fish<2
  $('lure').disabled=!near
  $('lure').textContent=fire.lure?'Turn lure off':'Turn lure on'
  $('campFight').disabled=!s.foe
@@ -1652,7 +1679,7 @@ function rollLoot(id){
  draw();return loot
 }
 const lootNotes={
- rawFish:'An uncommon Goblin drop. Sell it at the marketplace for gold.',
+ fish:'Cook at a campfire to make Cooked River Trout. Each cooked fish restores 20 HP.',
  ...Object.fromEntries(goblinHats.map(k=>[k,hatClass[k]+' only. +5 Combat while equipped. Replaces your current headgear.'])),
  gold:'Spend gold at the Outfitter on armor and healing draughts.',
  bones:'Animal bones collected after battle. Sell them at the marketplace for gold.',

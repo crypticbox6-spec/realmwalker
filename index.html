@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="62"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="63"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -268,6 +268,13 @@ main:has(#trail:not([hidden])) #home{bottom:35%}
 .tactics button{margin:0;flex:1;padding:4px;font-size:15px;border-radius:12px}
 @media(max-height:650px){.commands{bottom:4px}.commands .moves button,.commands>.primary,.tactics button{min-height:38px}.roundNote{padding:2px}.foeStats{top:5%;padding:6px}.commands .moves .art{display:none}}
 
+.art.cookArt{background-image:url(cookery.webp);background-size:300% 100%;background-repeat:no-repeat}
+.campKitchen{margin:12px auto;padding:14px 10px;border:1px solid #e7b77055;border-radius:16px;background:linear-gradient(165deg,#6337124a,#08182399)}
+.campKitchen>strong{color:var(--champagne)}
+.campKitchen .tabs{grid-template-columns:1fr 1fr;margin:8px 0 0}
+.campKitchen .row{grid-template-columns:46px 1fr}
+.campKitchen .row strong{font-size:14px}
+#workNote{white-space:normal;text-align:center}
 .art.trophy{background-image:url(trophies.webp);background-size:300% 100%}
 #sheet.recap{background:linear-gradient(#0d16337d,#1c11082e 45%,#110e0d99),url(clearing.webp) center/cover;box-shadow:0 10px 26px #0704006b;text-shadow:0 1px 5px #150c02}
 .recap h2{color:#fff;margin:6px auto 0}
@@ -751,5 +758,5 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=62"></script><script src="game.js?v=62"></script>
+<script src="map.js?v=63"></script><script src="game.js?v=63"></script>
 </html>
