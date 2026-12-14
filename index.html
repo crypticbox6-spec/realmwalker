@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-release="49"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="50"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -20,8 +20,7 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:#14110b;color:#fff2ce;font:16px Georgia,serif;overflow:hidden}
-body:before{content:"";position:fixed;inset:-40px;background:center/cover url(road.webp);filter:blur(28px) brightness(.32)}
-main{height:100vh;height:100dvh;width:100%;margin:auto;position:relative;overflow:hidden;background:linear-gradient(#10080088,transparent 17%,transparent 65%,#0e0804ea 94%),url(road.webp) center/100% 100%;box-shadow:0 0 70px #000;container-type:inline-size}
+main{height:100vh;height:100dvh;width:100%;margin:auto;position:relative;overflow:hidden;background:radial-gradient(ellipse,#234353,#0b1721);box-shadow:0 0 70px #000;container-type:inline-size}
 button{font:inherit;color:inherit;cursor:pointer;border:1px solid #dbb570;background:linear-gradient(#45311d,#140d08);box-shadow:0 2px 6px #0009,inset 0 0 0 2px #1a0e08;border-radius:6px;min-height:44px;padding:8px 14px;touch-action:manipulation;text-shadow:0 1px 3px black}
 button:hover{filter:brightness(1.2)}button:active{filter:brightness(1.45)}
 header,footer{position:absolute;left:0;width:100%;display:flex;align-items:center;justify-content:space-between;padding:3%;z-index:3}
@@ -62,7 +61,7 @@ footer{bottom:calc(env(safe-area-inset-bottom) + 17px)}
 
 
 #credit{font-size:clamp(8px,2.18cqw,12px)}
-.waiting #world{opacity:0}.waiting main{background:radial-gradient(ellipse,#59401e,#191009)}
+.waiting #world{opacity:0}
 .waiting #place{top:46%;white-space:normal}
 
 #world{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -225,9 +224,9 @@ main:has(#trail:not([hidden])) #home{bottom:35%}
 .skillTile:first-child em{margin:0}
 .skillTile:first-child{padding:7px}
 .moves.classMoves{grid-template-columns:1fr}
-#sheet #battlefield{position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;box-shadow:none;z-index:0}
-#battlefield~.foeStats,#battlefield~.commands{pointer-events:none}
-#battlefield~.commands button{pointer-events:auto}
+#sheet #harvestTap,#sheet #battlefield{position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;box-shadow:none;z-index:0}
+#harvestTap~.foeStats,#harvestTap~.commands,#battlefield~.foeStats,#battlefield~.commands{pointer-events:none}
+#harvestTap~.commands button,#battlefield~.commands button{pointer-events:auto}
 #battlefield~.commands .roundNote:empty{display:none}
 .tapHint{font:600 13px/1.4 var(--ui);color:#fff5da;text-shadow:0 1px 4px #120b04;padding:4px 0}
 #mentor{position:absolute;left:var(--guideX,0);top:var(--guideY,80%);width:var(--guideSize,44px);height:var(--guideSize,44px);min-height:0;transform:translate(-50%,-85%);pointer-events:auto;touch-action:manipulation;cursor:pointer;padding:0;border:0;background:none;box-shadow:none}
@@ -662,6 +661,8 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  .battleMeter+.battleMeter{height:15px;font-size:11px}
  .battleMeter em{font-size:10px}
 }
+#harvestTap~.commands{background:transparent;padding:0}
+.waiting:not(.learning) #place{top:46%;max-width:80%}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -683,5 +684,5 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=49"></script><script src="game.js?v=49"></script>
+<script src="map.js?v=50"></script><script src="game.js?v=50"></script>
 </html>

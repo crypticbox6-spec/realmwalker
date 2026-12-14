@@ -473,15 +473,19 @@ function zoomNode(o){
  if(fish&&retiredPool(o))return show('The fish have moved','<p>Check Nearby for another fishing spot.</p>',btn('Nearby','nearbyPanel()'))
  if(fish)harvest.stock=o.training?{size:1,left:1}:fishingStock(o)
  const name=fish?'Fishing waters':rock?'Iron outcrop':'Ancient oak',action=fish?'Cast line':rock?'Mine':'Chop'
- const scene=window.realm.model?'<canvas id="arena" data-job="'+skill+'" width="540" height="720" onclick="workHit()" aria-label="'+name+'"></canvas>':'<button class="art fieldFallback" onclick="workHit()" aria-label="'+action+'">'+art(fish?12:rock?28:23,'large')+'</button>'
- const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':'0 / '+goal)+'</span></div>'
- const controls='<div class="commands"><div id="workNote" role="status" class="heroStats">'+(fish?'River trout':rock?'Iron ore':'Oak logs')+' · '+s[fish?'fish':rock?'ores':'logs']+' in backpack</div><button class="primary" id="workAction" onclick="workHit()">'+action+'</button>'+ (o.training?'':btn('Return to map','hide()','fieldExit'))+'</div>'
+ const scene=window.realm.model
+  ? '<canvas id="arena" data-job="'+skill+'" width="540" height="720" '+(fish?'onclick="workHit()" ':'')+'aria-label="'+name+'"></canvas>'
+  : fish?'<button class="art fieldFallback" onclick="workHit()" aria-label="Cast line">'+art(12,'large')+'</button>':'<div class="art fieldFallback">'+art(rock?28:23,'large')+'</div>'
+ const tap=fish?'':'<button id="harvestTap" aria-label="'+action+' '+name+'" onclick="workHit()"></button>'
+ const top='<div class="foeStats"><small>'+(fish?'Fishing':rock?'Mining':'Woodcutting')+' · Lv '+lvl(s[skill])+'</small><h2>'+name+'</h2><div class="meter"><b id="workBar" style="width:0%"></b></div><span id="workCount">'+(fish?'Ready to cast':(o.training?'Tap anywhere · ':'')+'0 / '+goal)+'</span></div>'
+ const fishing=fish?'<div id="workNote" role="status" class="heroStats"></div><button class="primary" id="workAction" onclick="workHit()">Cast line</button>':''
+ const exit=o.training?'':btn('Return to map','hide()','fieldExit')
+ const controls=fishing||exit?'<div class="commands">'+fishing+exit+'</div>':''
  const sheet=$('sheet')
  dismissRecovery();sheet.classList.remove('recap','siege','innScene');sheet.classList.add('duel')
- $('content').innerHTML=scene+top+controls
+ $('content').innerHTML=scene+tap+top+controls
  if(!sheet.open)sheet.showModal()
  $('content').scrollTop=0
- if(o.training&&!fish)$('workNote').textContent=rock?'Tap Mine until the ore breaks.':'Tap Chop until the oak falls.'
  if(fish){
   const stock=harvest.stock
   fishingPhase(harvest,stock.left?'idle':'empty',stock.left?'Cast, then wait for green':'Restocks in '+clockText(stock.refill-Date.now()))
@@ -514,13 +518,13 @@ function workHit(){
  },405)
  setTimeout(()=>{
   if(h!==harvest||!$('sheet').open)return
-  if(!done){h.busy=false;$('workAction').disabled=false;return}
+  if(!done){h.busy=false;$('harvestTap').disabled=false;return}
   harvest=null
   show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
  },h.rock?(done?990:720):(done?1020:810))
 }
 function playTool(h,done=false){
- h.busy=true;$('workAction').disabled=true
+ h.busy=true;$('harvestTap').disabled=true
  const a=$('arena')
  if(a?.dataset&&window.realm.model){
   a.dataset.at=performance.now()
