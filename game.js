@@ -236,6 +236,7 @@ function dailyStatus(){
  return 'Day '+day+' · '+stepsToday()+'/'+day*100+' steps. '+(won?'Earned '+boxesText(day)+'! Tomorrow’s goal is '+(day+1)*100+' steps.':'Reach your goal for '+boxesText(day)+'.')
 }
 function dailyPanel(){
+ enterMenu('dailyPanel',dailyPanel)
  draw()
  show('Daily steps','<strong id="dailyStatus"></strong><div class="meter dailyProgress"><b id="dailyBar"></b></div><button class="primary" id="dailyOpen" onclick="openBoxes()"></button><p>Each day you finish adds 100 steps and one tavern box to tomorrow’s challenge. Miss a day and the goal returns to 100. Unopened boxes stay yours.</p><em>Resets at local midnight. Steps are estimated from GPS while the game is visible, using 0.75 m per step.</em>','','Tavern rewards')
  drawSteps()
@@ -247,6 +248,7 @@ function openBoxes(){
  for(let i=0;i<count;i++)for(const [k,n] of tavernDrops())totals[k]=(totals[k]||0)+n
  for(const [k,n] of Object.entries(totals))s[k]+=n
  draw()
+ enterMenu('rewards',dailyPanel)
  show('Tavern rewards','<div id="dailyLoot">'+dropMarkup(Object.entries(totals))+'</div>',btn('Done','hide()'),boxesText(count)+' opened')
 }
 function refreshDay(){if(syncDay()){anchor=null;draw()}}
@@ -377,7 +379,37 @@ function finishLessons(){
  hide();startGPS();window.realm.repaint()
 }
 
-function hide(){visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
+// Keep render callbacks, never transactions, in the menu trail.
+const menuTrail=[]
+function clearTrail(){
+ menuTrail.length=0
+ $('panelBack').hidden=true
+}
+function enterMenu(key,render){
+ if(!$('sheet').open)clearTrail()
+ const current=menuTrail[menuTrail.length-1]
+ if(current){
+  current.scroll=$('content').scrollTop
+  if(visit?.view.dataset.seated)current.seated=true
+ }
+ const index=menuTrail.findIndex(entry=>entry.key===key)
+ if(index>=0)menuTrail.length=index
+ menuTrail.push({key,render,scroll:0})
+ $('panelBack').hidden=menuTrail.length<2
+}
+function menuBack(){
+ if(menuTrail.length<2)return
+ menuTrail.pop()
+ const parent=menuTrail[menuTrail.length-1],scroll=parent.scroll
+ parent.render()
+ $('content').scrollTop=scroll
+ if(parent.seated&&visit&&inInn(visit)){
+  visit.phase='seated'
+  visit.view.dataset.seated=String(performance.now()-5000)
+  updateInn()
+ }
+}
+function hide(){clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
  harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
@@ -423,6 +455,7 @@ const quests=[
 function progress(k,n=1){s.tally[k]=(s.tally[k]||0)+n}
 const ready=q=>!s.rewarded[q[0]]&&(s.tally[q[0]]||0)>=q[4]
 function journal(msg=''){
+ enterMenu('journal',journal)
  if(['quests','class'].includes(s.lesson))return lessonJournal()
  const mentor=s.role||classQuest()?row(20,'Choose your class',s.role?'Training complete · '+s.role:'Speak to Rowan, the waving trailkeeper.',s.role?'<span class="done">✓ Done</span>':btn('Talk','meetRowan()','buy')):''
  const completed=Number(!!s.role)+quests.filter(q=>s.rewarded[q[0]]).length
@@ -445,6 +478,7 @@ function canMake([k,needs]){
  return !(['armor','helm'].includes(k)&&s[k])&&Object.entries(needs).every(([key,n])=>s[key]>=n)
 }
 function workshop(msg=''){
+ enterMenu('workshop',workshop)
  show('Crafting',notice(msg)+recipes.map((r,i)=>{
   const [k,needs]=r
   return row(items[k][0],items[k][1],Object.entries(needs).map(([key,n])=>items[key][1]+' '+s[key]+'/'+n).join(' · '),btn(['helm','armor'].includes(k)&&s[k]?'Owned':'Make','makeItem('+i+')','buy',!canMake(r)))
@@ -461,14 +495,17 @@ function makeItem(i){
 function skillInfo(index){
  if(skills[index][0]==='camping')return campPanel()
  if(skills[index][0]==='craft')return workshop()
+ enterMenu('skillInfo',()=>skillInfo(index))
  const [k,i,n,help]=skills[index]
  show(n,art(i,'large')+bar(lvl(s[k])===100?100:s[k]%100,100)+'<p>'+help+'</p>',btn('All skills',"panel('skills')"),'Level '+lvl(s[k])+' · '+s[k]+' XP')
 }
 function skillPanel(){
+ enterMenu('skillPanel',skillPanel)
  show('Skills','<div class="skillGrid">'+skills.map(([k,i,name],index)=>btn(art(i)+'<strong>'+name+'</strong><span>Lv '+(k==='combat'?combatLabel():lvl(s[k]))+'</span>'+bar(lvl(s[k])===100?100:s[k]%100,100)+'<em>'+s[k]+' XP</em>','skillInfo('+index+')','skillTile')).join('')+'</div>',btn('Crafting','workshop()')+btn('Guild hall',"panel('guild')",''),'Character level '+level())
 }
 let harvest=null
 function zoomNode(o){
+ enterMenu('site',()=>zoomNode(o))
  const rock=o.kind==='rock',fish=o.kind==='fish',skill=fish?'fishing':rock?'mining':'wood'
  if(!inReach(o)||!o.training&&!fish&&o.kind!=='forest'&&!window.realm.accessible(o))return show('Out of reach','<p>Look for a fresh resource nearby. Stay on public paths.</p>',btn('Map','hide()'))
  const goal=fish?1:Math.max(3,(rock?7:5)-Math.floor(lvl(s[skill])/10))
@@ -523,7 +560,9 @@ function workHit(){
   if(h!==harvest||!$('sheet').open)return
   if(!done){h.busy=false;$('harvestTap').disabled=false;return}
   harvest=null
-  show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
+  const recap=()=>show(h.rock?'Ore gathered':'Timber gathered',art(items[k][0],'large')+'<p>+'+count+' '+items[k][1]+(h.rock?'':' · +1 Big Log ('+s.bigLogs+'/10)')+' · +'+xp+' XP</p>',(!h.rock&&s.bigLogs>=10?btn('Camp','campPanel()'):'')+(h.o.kind==='forest'?btn('Chop again','zoomNode(active)'):'')+btn(h.o.training?(h.rock?'Check your loot':'Return to map'):'Return to map','hide()'))
+  enterMenu('site',recap)
+  recap()
  },h.rock?(done?990:720):(done?1020:810))
 }
 function playTool(h,done=false){
@@ -548,6 +587,7 @@ function worn(k){
 }
 const outfitCells={scarf:0,cape:1,belt:2,boots:3,trousers:4,chest:5,head:6,weapon:9}
 function equipmentView(){
+ enterMenu('equipmentView',equipmentView)
  const colors=outfitDefaults(),lesson=s.lesson==='character'
  function slot(label,key,itemKey){
   const base=itemKey===undefined,empty=!base&&!itemKey
@@ -573,6 +613,8 @@ function wearWeapon(k){
 }
 
 function panel(id,msg=''){
+ if(['shop','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
+ if(id==='gps'||id==='bag')enterMenu(id,()=>panel(id))
  page=id
  if(id==='shop'&&['shop','supplies'].includes(s.lesson))return lessonOutfitter()
  if(id==='equipment')return equipmentView()
@@ -672,6 +714,7 @@ function equip(k){
 }
 
 function item(k){
+ if(k!=='bigLogs')enterMenu('item',()=>s[k]?item(k):panel('bag'))
  if(goblinHats.includes(k)){
   const wear=hatClass[k]===s.role?btn(s.head===k?'Remove':'Equip',"equip('"+k+"')"):''
   return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>'+lootNotes[k]+'</p>',wear+sellGear(k)+btn('Back',"panel('bag')",''))
@@ -769,6 +812,7 @@ const classQuest=()=>!s.role&&lvl(s.combat)>=5
 const styleOptions={gender:['Male','Female'],skin:['Honey','Ivory','Bronze','Umber','Ebony'],cut:['Bald','Comb Over','Slick Back','Ponytail','Mohawk','Fade','Curly','Long Curls','Long Straight','Long Braid','Braided','Split','Swept','Crop'],beard:['Clean-shaven','Stubble','Goatee','Trimmed','Full']}
 let draft=null
 function character(){
+ enterMenu('character',character)
  draft=null
  if(s.lesson==='character')return show('Character',model()+'<p>'+esc(s.playerName)+' · '+s.role+'</p><p>Tap Equipment to check your new weapon.</p>',btn('Equipment',"panel('equipment')",'primary guideAction'),'Combat '+combatLabel())
  const role=s.role||'Adventurer'
@@ -788,6 +832,7 @@ function picker(key,label,color){
  return '<label class="swatch">'+label+'<input type="color" name="'+key+'" value="'+color+'" oninput="dress(this.name,this.value)" onchange="dress(this.name,this.value)"></label>'
 }
 function customize(){
+ enterMenu('customize',customize)
  previewGear=false
  draft={...s.look,colors:{...s.look.colors}}
  if(draft.hair!=='Custom'||!validDye(draft.tint))draft.tint=hairPresets[draft.hair]||hairPresets.Chestnut
@@ -847,14 +892,17 @@ function dress(k,v){
 }
 function saveLook(){if(!draft)return;s.look={...draft};draft=null;draw();character()}
 function meetRowan(){
+ enterMenu('meetRowan',meetRowan)
  if(!classQuest())return character()
  show('Choose your class','<div class="mentorScene"><canvas id="mentorFace" width="420" height="420"></canvas></div><div class="speech"><strong>Rowan · Trailkeeper</strong><p>“You’ve grown strong, traveler. You’re ready to choose your class. Will you walk the path of the Warrior, the Mage, or the Archer?”</p><p>“Your first choice keeps your training. You can change classes anytime from Character, but each switch resets Combat to level 1.”</p></div>',btn('See the classes','classes()')+btn('Later','hide()',''),'Combat 5 · Quest')
 }
 function classes(){
+ enterMenu('classes',classes)
  if(!s.role&&!classQuest())return character()
  show(s.role?'Change class':'Choose your class','<p>'+(s.role?'Switching resets Combat to level 1.':'Your first choice keeps all Combat XP.')+'</p>'+Object.entries(paths).map(([role,[icon,desc,hit,special,cost]])=>row(icon,role,hit+' · '+special+' ('+cost+' MP)<br>'+desc+(!s.role&&s.welcome!=='claimed'?'<br>Includes '+items[classWeapons[role]][1]:' '),btn(s.role===role?'Current':'Select',"confirmRole('"+role+"')",'buy',s.role===role))).join(''),btn('Back',s.role?'character()':'meetRowan()',''),'Class training')
 }
 function confirmRole(role){
+ enterMenu('confirmRole',()=>confirmRole(role))
  if(!paths[role]||s.role===role||(!s.role&&!classQuest()))return
  const detail=s.role?'You will lose all '+s.combat+' Combat XP. Combat drops from level '+lvl(s.combat)+' to level 1. Your character level, other skills and items stay the same.':'Your first choice keeps Combat at level '+lvl(s.combat)+'. Any later class change resets Combat to level 1.'
  show('Become a '+role+'?',art(paths[role][0],'large')+'<p>'+detail+'</p>'+(!s.role&&s.welcome!=='claimed'?'<p>Starter weapon · '+items[classWeapons[role]][1]+'</p>':''),btn(s.role?'Reset Combat and switch':'Choose '+role,"chooseRole('"+role+"')")+btn('Cancel','classes()',''),'Class training')
@@ -864,6 +912,8 @@ function chooseRole(role){
  const first=!s.role
  if(!first){s.pastCombat+=s.combat;s.combat=0}
  sound('victory');s.role=role;checkHeadgear()
+ while(['meetRowan','classes','confirmRole'].includes(menuTrail[menuTrail.length-1]?.key))menuTrail.pop()
+ enterMenu('classResult',character)
  const reward=first&&grantClassWeapon()
  if(s.lesson==='class')s.lesson='weapon'
  if(s.foe){s.foe.guard=false;s.foe.shots=0}
@@ -966,6 +1016,7 @@ function onSites(list,scouting){
  visitSite(inn)
 }
 function nearbyPanel(){
+ enterMenu('nearbyPanel',nearbyPanel)
  siteList=window.realm.sites().filter(o=>o.kind!=='camp').sort((a,b)=>Number(!!b.test)-Number(!!a.test)||window.realm.range(a)-window.realm.range(b)).slice(0,10)
  if(currentCamp()&&lastFix)siteList.unshift(camp)
  const setup=currentCamp()&&lastFix?'':row(29,'Camping',s.bigLogs+' / 10 Big Logs',btn('Set up','campPanel()','buy'))
@@ -996,6 +1047,7 @@ function visitSite(o,msg=''){
  if(o.kind==='camp')return campPanel()
  active=o
  if(o.kind==='tree'||o.kind==='rock'||(['forest','fish'].includes(o.kind)&&inReach(o)))return zoomNode(o)
+ enterMenu('site',()=>visitSite(o))
  const boss=o.kind==='inn'&&bossFor(o.id)
  const near=inReach(o)
  const detail=near?'Within reach':!validFix()?'Waiting for precise GPS':'Within 65 m to interact · '+Math.round(window.realm.range(o))+' m away'
@@ -1121,6 +1173,7 @@ function toggleLure(){
  rememberCamp();window.realm.repaint();campPanel()
 }
 function campPanel(msg=''){
+ enterMenu('campPanel',campPanel)
  const fire=currentCamp()
  show(fire?'Your campfire':'Camping',notice(msg)+
   '<div class="campScene">'+art(29,'large')+'</div><strong id="campTime"></strong><p id="campInfo"></p>'+
@@ -1270,6 +1323,7 @@ function combatVitals(f){
  return `<div class="heroStats battleVitals${warning?' danger':''}" id="heroStats">${meter('HP',s.hp,max,warning||s.role||'Adventurer')}${meter('Mana',s.mana,100,'')}</div>`
 }
 function duelView(f,note,warning){
+ clearTrail()
  dismissRecovery()
  const again=!!note&&$('sheet').open&&$('arena')
  if(!again)duelId++
@@ -1403,9 +1457,11 @@ document.addEventListener('visibilitychange',()=>{
  if(!document.hidden&&live()){stopGPS(true);startGPS(true)}
 })
 function mapInfo(){
+ enterMenu('mapInfo',mapInfo)
  show('Explore the realm','<p>'+esc(window.realm.details())+'</p>'+row(7,'Taverns','Clusters of shops share a stop. Rest within 65 m. Every two hours some taverns host a boss.')+row(11,'Enchanted forests','Tap a marked oak or visit a mapped park to gather wood.')+row(12,'Fishing','Cast from a public path within 65 m of mapped water.')+'<p>Swipe to turn. Hold then drag to pan, or pinch to zoom. Tap the compass for north and Return to me to face your route. Walking can reveal marked oaks and ore. Tap them to gather.</p><em>Local GIS data by Jackson County, Ashland, Medford and RVCOG. Map coverage varies. Stop walking before interacting.</em>',btn('Location',"panel('gps')")+btn('Refresh map','realm.retry();hide()',''))
 }
 function inspectSite(k){
+ enterMenu('building',()=>inspectSite(k))
  if(k===4)return show('Timber shed','<p>This marks a small mapped building. Its real use is unknown.</p>',btn('Nearby','nearbyPanel()'))
  show(['Building footprint','Wayside tavern','Large building'][k],'<p>Buildings follow mapped footprints. Look for a tankard or boss marker to visit a tavern.</p>',btn('Nearby','nearbyPanel()'))
 }
@@ -1637,8 +1693,12 @@ setInterval(()=>{
 
 if(!s.lesson)grantClassWeapon()
 draw()
+$('sheet').addEventListener?.('cancel',e=>{
+ e.preventDefault()
+ if(menuTrail.length>1)menuBack()
+ else if(!s.lesson)closePanel()
+})
 if(s.lesson){
- $('sheet').addEventListener?.('cancel',e=>{if(s.lesson)e.preventDefault()})
  resumeLesson()
 }else startGPS()
 
