@@ -230,6 +230,7 @@ s.diamonds??=0;s.extraSlots??=0;s.held??={}
 s.role??=''
 s.pastCombat??=0
 s.look??={gender:'Male',skin:'Honey',cut:'Swept',hair:'Chestnut',coat:'Teal'}
+if(s.foe?.partyBattle){s.foe=null;if(s.hp<=0)s.hp=50}
 if(s.foe)delete s.foe.hits
 s.look.tint??='#49291b'
 s.look.beard??='Clean-shaven'
@@ -966,10 +967,10 @@ const offers=[
    title:size+' '+name.toLowerCase()+' pack',icon,cost,group:name,
    contents:Object.fromEntries(Object.entries(base).map(([k,n])=>[k,n*mult]))
   }))),
- {title:'Boss Portal Scroll',icon:78,cost:50,contents:{portalScroll:1}}
+ ...[[1,50],[5,225],[10,400],[25,900]].map(([n,cost])=>({title:'Boss Portal Scroll'+(n===1?'':'s')+' × '+n,icon:78,cost,contents:{portalScroll:n}}))
 ]
 let pendingOffer=null
-const packText=o=>o.slots?'Permanent backpack expansion · '+bagSize()+' → '+(bagSize()+o.slots)+' slots':o.icon===78?'Fight one active boss within 10 miles. The scroll is consumed when combat begins.':Object.entries(o.contents).map(([k,n])=>items[k][1]+' × '+n).join(' · ')
+const packText=o=>o.slots?'Permanent backpack expansion · '+bagSize()+' → '+(bagSize()+o.slots)+' slots':o.icon===78?o.contents.portalScroll+(o.contents.portalScroll===1?' scroll':' scrolls')+' · One fight per scroll within 10 miles. Spent when combat begins.':Object.entries(o.contents).map(([k,n])=>items[k][1]+' × '+n).join(' · ')
 function marketView(){
  pendingOffer=null
  const cards=group=>'<div class="bundleGrid">'+offers.map((o,i)=>{
@@ -979,7 +980,7 @@ function marketView(){
  return '<section class="premium"><h3>Diamond packs</h3><div class="diamondPacks">'+diamondPacks.map(([n,usd])=>'<div>'+diamonds(n)+'<strong>$'+usd+'</strong></div>').join('')+'</div><p>USD price preview · Real payments are off.</p>'+testWallet()+
  '<h3>Inventory · '+bagUsed()+' / '+bagSize()+' slots</h3>'+cards('Inventory')+
  ['Food','Potion','Crafting'].map(k=>'<h3>'+k+' packs</h3>'+cards(k)).join('')+
- '<h3>Boss portals</h3>'+row(78,'Boss Portal Scroll','One remote fight within 10 miles',btn(diamonds(50),'reviewOffer(13)','buy'))+
+ '<h3>Boss portals</h3>'+cards('Portal')+
  (s.portalScroll?btn('Find bosses · '+s.portalScroll+' scrolls','portalList()',''):'')+'</section>'
 }
 function testWallet(){
@@ -1229,6 +1230,7 @@ function dismissRecovery(){
  $('recovery').hidden=true
 }
 function recover(k,inBattle=false){
+ if(party&&inBattle)return submitParty(k)
  const mana=k==='ether',stat=mana?'mana':'hp',cap=mana?100:maxHP(),before=s[stat]
  if(!Object.prototype.hasOwnProperty.call(restores,k)||!s[k]||before>=cap)return
  const after=Math.min(cap,before+restores[k])
@@ -1417,6 +1419,7 @@ function chooseRole(role){
  show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
 function abilityArt(role){
+ if(role==='Taunt')return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#772114"/><path d="M8 15L32 5 56 15Q55 47 32 59Q9 47 8 15Z" fill="#c5421a" stroke="#f8cc6d" stroke-width="4"/><path fill="#fff3c5" d="M27 15H37L35 36H29ZM28 40H36V48H28Z"/></svg>'
  const volley=role==='Archer',star=role==='Mage',slam=role==='Warrior'
  const color=volley?'#23c59a':star?'#9851ed':slam?'#ee7025':'#3879cb'
  const arrow='<path fill="#fffbdc" stroke="#1a4041" stroke-width="1" d="M0 -27L8 -9 2 -12 2 14 6 18 6 27 0 23 -6 27 -6 18 -2 14 -2 -12 -8 -9Z"/><path fill="#ffc559" d="M0 -24V21L5 24V18L1 14V-14L6 -11Z"/>'
@@ -1435,6 +1438,7 @@ function moves(f){
  const role=paths[s.role]
  const desc={Archer:'Rain three arrows down',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
  const special=role?combatSlot(s.role,3,role[3],role[4],desc[s.role]+' for '+Math.round(role[5]*100)+'% of normal damage.'+(s.mana<role[4]?' Not enough mana.':''),s.mana<role[4]):''
+ const taunt=party&&s.role==='Warrior'?combatSlot('Taunt',4,'Taunt',10,'Draw the next boss strike, reducing it by 30%. Deal 65% attack damage.',s.mana<10):''
  const wait=braceWait(f)
  const brace=combatSlot('Brace',1,wait&&!f.guard?'Brace · '+wait:'Brace',0,(f.boss?'Halve the next hit and double your attack. Once per three boss attacks.':'Block this turn and double your next attack.')+(f.guard?' Already braced.':wait?' Ready in '+wait+' boss '+(wait===1?'attack.':'attacks.'):''),!!f.guard||wait>0)
  const supplies=Object.entries(restores).filter(([k])=>s[k]>0).map(([k,n])=>{
@@ -1442,7 +1446,7 @@ function moves(f){
   const info='Restores '+n+(mana?' MP.':' HP.')+(full?' Already full.':'')
   return `<button class="quickUse" data-use="${k}" data-title="${label} × ${s[k]}" data-info="${info}" aria-label="${label} × ${s[k]}. ${info}" aria-disabled="${full}">${art(icon)}<b>${s[k]}</b></button>`
  }).join('')
- return '<div class="actionBar">'+special+brace+'</div>'+(supplies?'<div id="quickItems" aria-label="Combat supplies">'+supplies+'</div>':'')
+ return '<div class="actionBar">'+special+taunt+brace+'</div>'+(supplies?'<div id="quickItems" aria-label="Combat supplies">'+supplies+'</div>':'')
 }
 function bindCombatKey(button,tip){
  let timer,pointer,x,y,skip=false
@@ -1687,7 +1691,7 @@ function portalPreview(id){
  if(!b)return portalList('That portal is unavailable. Your scroll is safe.')
  portalSearch.selected=id
  enterMenu('portalPreview',()=>portalPreview(id))
- show(b.name+' · Lv '+b.level,art(b.icon,'large')+'<p>'+esc(portalSearch.sites.get(id).label||'The Golden Stag')+'<br><span class="siegeTime">'+portalRemaining(portalSearch)+'</span> left · '+bossMoves[b.icon]+'</p>'+notice(incomingDamage({...b,turn:0,guard:true})>=maxHP()?'Lethal even with Brace':'Combat Lv '+lvl(s.combat))+'<p>Retreating will not return the scroll.</p>',btn('Fight · 1 scroll',"enterPortal('"+id+"')")+btn('Back','portalList()',''),'Remote encounter')
+ show(b.name+' · Lv '+b.level,art(b.icon,'large')+'<p>'+esc(portalSearch.sites.get(id).label||'The Golden Stag')+'<br><span class="siegeTime">'+portalRemaining(portalSearch)+'</span> left · '+bossMoves[b.icon]+'</p>'+notice(incomingDamage({...b,turn:0,guard:true})>=maxHP()?'Lethal even with Brace':'Combat Lv '+lvl(s.combat))+'<p>Retreating will not return the scroll.</p>',btn('Join lobby · 1 scroll',"enterPortal('"+id+"')")+btn('Back','portalList()',''),'Remote encounter')
 }
 function enterPortal(id){
  if(!portalSearch||portalSearch.selected!==id)return
@@ -1696,15 +1700,329 @@ function enterPortal(id){
  portalSearch=null
  if(visit?.menu)closeInnTrade()
  hide()
- s.portalScroll--
- spawn({...boss,remote:true})
- battle()
+ openParty(boss,true)
 }
 
+// Five-seat parties. The host sends turn decisions, never a new balance, loot or HP value.
+let party=null
+const partySize=5,waitMs=120000,moveMs=10000
+function ownMember(id){
+ return {id,role:s.role||'Adventurer',level:lvl(s.combat),max:maxHP(),hp:s.hp,mp:s.mana,def:armor(),power:attackPower({boss:true}),weapon:s.weapon||'punch',ready:false}
+}
+function memberName(m){
+ return m.id===party.self?'You':m.id==='tank'?'Bram':m.id==='caster'?'Lyra':'Player '+(party.members.indexOf(m)+1)
+}
+function fillParty(p){
+ const humans=p.members.filter(m=>!m.bot),host=humans[0]
+ p.members=humans.concat(['Warrior','Mage'].slice(0,partySize-humans.length).map((role,i)=>{
+  const hp=Math.round(host.max*(i?.92:1.42))
+  return {role,level:host.level,max:hp,hp,mp:100,power:Math.round(host.power*(i?.86:.63)),def:i?0:12,weapon:i?'staff':'sword',id:i?'caster':'tank',ready:host.ready,bot:true}
+ }))
+}
+function openParty(boss,remote){
+ if(party||engaged()||!boss)return
+ clearTrail()
+ party={boss,remote,phase:'lobby',until:Date.now()+waitMs,members:[ownMember('host')],self:'host',links:new Map(),message:''}
+ fillParty(party);lobbyView()
+}
+function lobbyView(){
+ const p=party,me=p.members.find(m=>m.id===p.self)
+ const slots=Array.from({length:partySize},(_,i)=>{
+  const m=p.members[i]
+  if(!m)return '<div class="seat emptySeat">◆ &nbsp; Open seat</div>'
+  const role=m.role==='Warrior'?'Tank':'Damage'
+  return '<div class="seat">'+art(paths[m.role]?.[0]||20)+'<div><strong>'+memberName(m)+' · '+m.role+'</strong><em>Lv '+m.level+' · '+role+(m.bot?' · Bot':'')+'</em></div><b>'+(m.ready?'Ready':'Waiting')+'</b></div>'
+ }).join('')
+ const net=p.code?'<strong class="invite">Party code · '+p.code+'</strong>':p.connecting?'Connecting…':p.self==='host'&&!p.peer?'<details class="share"><summary>Invite or join friends</summary><em>Use the same boss. Direct WebRTC shares network addresses and combat stats with party members. PeerJS connects the group. Only play with people you trust.</em>'+btn('Host online','connectParty()','')+'<input id="inviteCode" maxlength="8" placeholder="Code" aria-label="Party code" autocapitalize="characters">'+btn('Join','connectParty(true)','')+'</details>':''
+ show(p.boss.name+' · Lv '+p.boss.level,'<div class="lobby"><div id="partyClock"></div>'+slots+'<div class="partyNote">'+(p.remote?'1 scroll spent at battle start · ':'')+'Ready together or start at zero. Each turn lasts 10s. Timeout uses a basic attack.</div>'+net+notice(p.message)+'</div>',btn(me?.ready?'Ready ✓':'Ready up','partyReady()','primary',!!me?.ready||p.connecting)+btn('Leave','leaveParty()',''),'Boss lobby · '+p.members.length+' / 5')
+ partyClock()
+}
+function leaveParty(reason=''){
+ const p=party
+ if(!p)return
+ party=null
+ if(p.peer)p.peer.destroy()
+ if(p.phase!=='lobby'){s.foe=null;if(s.hp<=0)s.hp=Math.ceil(maxHP()/2);draw();window.realm.repaint()}
+ hide()
+ if(reason)show('Party ended',notice(reason),btn('Continue','hide()'))
+}
+function partyReady(){
+ const p=party
+ if(p?.phase!=='lobby'||p.connecting)return
+ if(p.self!=='host')return partySend(p.host,{type:'ready'})
+ markReady(p,p.self)
+}
+function markReady(p,id){
+ if(p.phase!=='lobby')return
+ const m=p.members.find(a=>a.id===id)
+ if(!m)return
+ m.ready=true;fillParty(p);syncLobby(p)
+ if(p.members.every(a=>a.ready))startParty(p)
+}
+function startParty(p){
+ if(p!==party||p.phase!=='lobby')return
+ const boss=bossFor(p.boss.id)
+ if(!boss||p.boss.slot!==cycle()||p.remote&&!s.portalScroll)return leaveParty('This encounter expired. No scroll spent.')
+ if(p.self==='host'){p.connecting=false;broadcast(p,{type:'start'})}
+ p.phase='turn';p.index=0;p.turn=0;p.seq=0;p.note='';p.until=Date.now()+moveMs
+ if(p.remote)s.portalScroll--
+ p.members.forEach(m=>{m.shots=0;m.braceAt=0;m.guard=false})
+ const total=Math.round(bossHealth(boss.level)*(1+.48*(p.members.length-1)))
+ s.foe={...boss,max:total,hp:total,engaged:true,partyBattle:true,remote:p.remote,turn:0}
+ draw();sound('boss');partyView()
+}
+function partyTarget(p){
+ const alive=p.members.filter(m=>m.hp>0)
+ return alive.find(m=>m.id===p.taunt)||alive.find(m=>m.role==='Warrior')||alive[0]
+}
+function partyHit(m,p){
+ const f=p.boss,gap=Math.max(0,f.level-m.level)
+ const raw=Math.max(1,Math.round(14+f.level*1.6+gap*(1.8+.16*gap+.014*f.level)-m.def-(m.role==='Warrior'?3:0)))*(p.turn%3===2?2:1)
+ const focused=partyTarget(p)===m
+ return Math.ceil(raw*(focused?(p.taunt===m.id?.7:1):.18)*(m.guard?.5:1))
+}
+function partyPower(m,a,p){
+ const gap=Math.max(0,p.boss.level-m.level),resistance=1+.045*gap+.003*gap*gap
+ const crit=m.role==='Archer'&&m.shots%3===2
+ const mult=a===3?paths[m.role][5]:a===4?.65:1
+ return Math.max(1,Math.round(m.power*mult*(crit?2:1)*(m.guard?2:1)/resistance))
+}
+function legalPartyMove(m,a,p){
+ if(!m||m.hp<=0)return false
+ if(typeof a==='string')return Object.hasOwn(restores,a)&&(a==='ether'?m.mp<100:m.hp<m.max)
+ return a===0||a===1&&p.turn>=m.braceAt||a===3&&!!paths[m.role]&&m.mp>=paths[m.role][4]||a===4&&m.role==='Warrior'&&m.mp>=10
+}
+function submitParty(a){
+ const p=party,m=p?.members[p.index]
+ if(p?.phase!=='turn'||p.self!==m?.id||Date.now()>=p.until||!legalPartyMove(m,a,p)||typeof a==='string'&&!s[a])return
+ if(p.self==='host')hostAction(p,a)
+ else {p.requested=a;partySend(p.host,{type:'move',seq:p.seq,a})}
+}
+function hostAction(p,a){
+ if(p.phase!=='turn'||p.self!=='host')return
+ if(p.index<p.members.length&&!legalPartyMove(p.members[p.index],a,p))return
+ broadcast(p,{type:'act',seq:p.seq,a})
+ resolveParty(p,a)
+}
+function resolveParty(p,a){
+ const f=s.foe,m=p.members[p.index],boss=!m
+ if(p.phase!=='turn'||!f||m&&!legalPartyMove(m,a,p))return
+ if(m?.id===p.self&&p.self!=='host'&&a!==0&&a!==p.requested)return leaveParty('The turn could not be verified.')
+ p.requested=null
+ const actor=p.index
+ let motion='',power=0,delay=950,losses=[],target=-1,special=''
+ p.phase='acting'
+ if(boss){
+  target=p.members.indexOf(partyTarget(p))
+  special=bossMove(f)
+  losses=p.members.map(x=>x.hp>0?Math.min(x.hp,partyHit(x,p)):0)
+  p.members.forEach((x,i)=>{x.hp-=losses[i];x.guard=false})
+  p.note=(special||'Boss strike')+' · '+memberName(p.members[target])+' −'+losses[target]
+  motion='counter';delay=special?1780:1190
+  if(special&&f.icon===9)for(const {at} of bossHits(f))sound('rake',(at-55)/1000)
+  else sound(special?f.icon===8?'inferno':'flamebolt':'counter',.55)
+ }else if(typeof a==='string'){
+  if(m.id===p.self)s[a]--
+  if(a==='ether')m.mp=Math.min(100,m.mp+restores[a])
+  else m.hp=Math.min(m.max,m.hp+restores[a])
+  motion='brace';p.note=memberName(m)+' · '+items[a][1];sound('heal')
+ }else{
+  if(a===1){m.guard=true;m.braceAt=p.turn+3;if(m.id===p.self)progress('spell')}
+  if(a===4){p.taunt=m.id;m.mp-=10}
+  if(a===3)m.mp-=paths[m.role][4]
+  if(a===0)m.mp=Math.min(100,m.mp+(m.role==='Mage'?15:5))
+  motion=a===1?'brace':a===3&&m.role==='Archer'?'volley':a===4?'taunt':m.weapon
+  if(motion==='volley')delay=1500
+  if(a!==1){
+   power=Math.min(f.hp,partyPower(m,a,p));m.shots++
+   if(m.id===p.self)progress('duel')
+  }
+  const label=a===1?'Brace':a===4?'Taunt':a===3?paths[m.role][3]:'Attack'
+  p.note=memberName(m)+' · '+label+(power?' −'+power:'')
+  sound(a===1||a===4?'brace':m.weapon==='punch'?'strike':m.weapon)
+  if(power)sound('hit',motion==='volley'?1.16:.36)
+ }
+ const mine=p.members.find(x=>x.id===p.self)
+ s.hp=mine.hp;s.mana=mine.mp
+ p.event={motion,actor,target,special,losses,down:power>=f.hp}
+ if(p.event.down){delay+=600;sound('fall',.52)}
+ p.until=Date.now()+delay
+ partyView()
+ if(power){
+  const before={...f,shots:m.shots-1},event=p.event
+  setTimeout(()=>{
+   if(party!==p||p.event!==event||p.phase!=='acting')return
+   impact(before,power)
+   if(event.down){p.note=f.name+' defeated!';partyClock()}
+  },motion==='volley'?1160:360)
+ }
+ f.hp-=power;draw()
+}
+function nextParty(p){
+ const f=s.foe
+ if(p.phase!=='acting'||!f)return
+ if(f.hp<=0||!p.members.some(m=>m.hp>0)){
+  party=null
+  if(p.peer)setTimeout(()=>p.peer.destroy(),1200)
+  if(s.hp<=0)s.hp=Math.ceil(maxHP()/2)
+  if(f.hp<=0)return victory(f)
+  sound('defeat');s.foe=null;draw();window.realm.repaint()
+  return show('Party defeated','<p>All party members fell. Your remaining items are safe.</p>',btn('Continue','hide()'))
+ }
+ if(p.index===p.members.length){
+  p.turn++;p.index=0;p.taunt=null;f.turn=p.turn
+ }else p.index++
+ while(p.index<p.members.length&&p.members[p.index].hp<=0)p.index++
+ const actor=p.members[p.index]
+ p.phase='turn';p.seq++;p.event=null;p.note=''
+ p.until=Date.now()+(actor&&!actor.bot?moveMs:850)
+ partyView()
+}
+function partyClock(){
+ const p=party
+ if(!p)return
+ const clock=$('partyClock'),remaining=Math.max(0,p.until-Date.now())
+ if(!clock)return
+ if(p.phase==='lobby'){clock.textContent='Starts in '+clockText(remaining);return}
+ const m=p.members[p.index]
+ clock.textContent=p.phase==='acting'?p.note:!m?(bossMove(s.foe)||'Boss strike')+' → '+memberName(partyTarget(p)):m.id===p.self?'Your turn · '+Math.ceil(remaining/1000)+'s · Tap to attack':memberName(m)+' · '+m.role+(m.bot?' acts':' · '+Math.ceil(remaining/1000)+'s')
+}
+function partyView(){
+ const p=party,f=s.foe,m=p.members[p.index],mine=p.members.find(x=>x.id===p.self)
+ f.shots=mine.shots;f.guard=mine.guard;f.braceAt=mine.braceAt
+ const controls=p.phase==='turn'&&m===mine
+ const strip=p.members.map((x,i)=>'<div class="ally '+(x.hp<=0?'fallen':i===p.index?'current':'')+'"><strong>'+memberName(x)+'</strong><em>'+(x.hp?x.hp+' HP':'Down')+'</em>'+bar(x.hp,x.max)+(p.event?.losses[i]?'<b>−'+p.event.losses[i]+'</b>':'')+'</div>').join('')
+ duelView(f,'Round '+(p.turn+1),false,{strip,controls})
+ const arena=$('arena')
+ if(arena){
+  arena.squad={members:p.members,self:p.self,index:p.index,event:p.event}
+  if(p.event){
+   const e=p.event
+   arena.dataset.motion=e.motion;arena.dataset.at=performance.now()
+   if(e.special)arena.dataset.special=e.special
+   if(!m)arena.dataset.reply='1'
+   if(e.down)arena.dataset.down='1'
+   if(m?.role==='Archer'&&m.shots&&m.shots%3===0)arena.dataset.empowered='1'
+  }
+ }
+ partyClock()
+}
+function partyTick(){
+ const p=party
+ if(!p)return
+ if(p.boss.slot!==cycle())return leaveParty('The siege has ended.')
+ partyClock()
+ if(p.self!=='host'&&Date.now()>p.until+20000)return leaveParty('Host stopped responding.')
+ if(p.self!=='host'||Date.now()<p.until)return
+ if(p.phase==='lobby')return startParty(p)
+ if(p.phase==='acting'){
+  broadcast(p,{type:'next',seq:p.seq})
+  return nextParty(p)
+ }
+ const m=p.members[p.index]
+ const action=m?.bot&&m.role==='Warrior'&&!p.taunt&&m.mp>=10?4:m?.bot&&m.role==='Mage'&&m.mp>=25?3:0
+ hostAction(p,action)
+}
+setInterval(partyTick,150)
+// Code-based private lobby. Only explicitly hosting or joining starts the WebRTC client.
+function partySend(c,msg){if(c?.open)c.send(msg)}
+function broadcast(p,msg){for(const c of p.links.values())partySend(c,msg)}
+function syncLobby(p){
+ broadcast(p,{type:'roster',members:p.members,ms:p.until-Date.now()})
+ lobbyView()
+}
+function safeMember(x,id,bot=false){
+ if(!x||!['Adventurer','Archer','Mage','Warrior'].includes(x.role)||!['sword','bow','staff','punch'].includes(x.weapon))return null
+ const m={id,role:x.role,weapon:x.weapon,bot,ready:x.ready===true}
+ for(const [key,min,max] of [['level',1,100],['max',1,1200],['hp',1,1200],['mp',0,100],['power',1,800],['def',0,40]]){
+  if(!Number.isInteger(x[key])||x[key]<min||x[key]>max)return null
+  m[key]=x[key]
+ }
+ return m.hp<=m.max?m:null
+}
+function acceptPartyLink(p,c){
+ const id=c.peer
+ if(!/^rw81-[0-9A-F]{16}$/.test(id)||p.self!=='host'||p.phase!=='lobby')return c.close()
+ c.on('data',d=>{
+  if(p!==party||!d)return
+  if(d.type==='hello'&&p.phase==='lobby'&&!p.links.has(id)){
+   const m=safeMember(d.member,id)
+   if(!m||p.links.size>=4||d.boss!==hash(p.boss.id+'/'+p.boss.slot))return partySend(c,{type:'reject'})
+   m.ready=false;p.links.set(id,c);p.members.push(m);fillParty(p);syncLobby(p)
+  }else if(p.links.get(id)===c){
+   if(d.type==='ready')markReady(p,id)
+   if(d.type==='move'&&d.seq===p.seq&&p.members[p.index]?.id===id&&Date.now()<p.until)hostAction(p,d.a)
+  }
+ })
+ c.on('close',()=>{
+  if(p!==party||p.links.get(id)!==c)return
+  p.links.delete(id)
+  if(p.phase==='lobby'){
+   p.members=p.members.filter(x=>x.id!==id);fillParty(p);syncLobby(p)
+   if(p.members.every(m=>m.ready))startParty(p)
+  }else{
+   broadcast(p,{type:'left',id})
+   p.members.find(m=>m.id===id).bot=true
+  }
+ })
+}
+function guestPacket(p,d){
+ if(p!==party||!d)return
+ p.lastPacket=Date.now()
+ if(p.phase==='lobby'){
+  if(d.type==='reject')return leaveParty('Party full or different boss. No scroll spent.')
+  if(d.type==='roster'&&Array.isArray(d.members)&&d.members.length<=5&&Number.isFinite(d.ms)){
+   const rows=d.members.map(x=>x&&/^(host|tank|caster|rw81-[0-9A-F]{16})$/.test(x.id)?safeMember(x,String(x.id),!!x.bot):null)
+   if(rows.some(x=>!x)||!rows.some(m=>m.id===p.self)||rows[0]?.id!=='host'||new Set(rows.map(m=>m.id)).size!==rows.length)return
+   const me=rows.findIndex(x=>x.id===p.self)
+   rows[me]={...ownMember(p.self),ready:rows[me].ready}
+   p.members=rows;p.connecting=false;p.until=Date.now()+Math.max(0,Math.min(waitMs,d.ms));lobbyView()
+  }
+  if(d.type==='start'&&!p.connecting)startParty(p)
+  return
+ }
+ if(d.type==='left'){
+  const m=p.members.find(m=>m.id===d.id)
+  if(m&&m.id!==p.self)m.bot=true
+ }
+ if(d.seq!==p.seq)return
+ if(d.type==='act')resolveParty(p,d.a)
+ if(d.type==='next')nextParty(p)
+}
+function connectParty(join=false){
+ const p=party
+ if(!p||p.peer||p.connecting||p.phase!=='lobby')return
+ const random=()=>Array.from(crypto.getRandomValues(new Uint8Array(4)),n=>n.toString(16).padStart(2,'0')).join('').toUpperCase()
+ const code=join?$('inviteCode').value.trim().toUpperCase():random()
+ if(!/^[A-F0-9]{8}$/.test(code)){p.message='Enter the 8-character party code.';return lobbyView()}
+ if(!window.Peer||!window.RTCPeerConnection){p.message='Online unavailable. You can still play with bots.';return lobbyView()}
+ const id='rw81-'+(join?random()+random():code)
+ const peer=p.peer=new window.Peer(id,{secure:true,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}})
+ p.connecting=true;p.message='';lobbyView()
+ const fail=()=>{
+  if(p!==party||p.peer!==peer)return
+  if(p.phase!=='lobby'||p.links.size)return leaveParty('Party connection lost.')
+  p.peer=null;peer.destroy();p.self='host';p.connecting=false;p.code='';p.members=[ownMember('host')];fillParty(p)
+  p.message='Unable to connect. Check the code or play with bots.';lobbyView()
+ }
+ setTimeout(()=>{if(p.connecting)fail()},16000)
+ peer.on('error',fail)
+ peer.on('connection',c=>acceptPartyLink(p,c))
+ peer.on('open',()=>{
+  if(p!==party||p.peer!==peer||p.phase!=='lobby')return
+  p.code=code
+  if(!join){p.connecting=false;return lobbyView()}
+  p.self=id
+  const c=p.host=peer.connect('rw81-'+code,{reliable:true,serialization:'json'})
+  c.on('open',()=>partySend(c,{type:'hello',member:ownMember(id),boss:hash(p.boss.id+'/'+p.boss.slot)}))
+  c.on('data',d=>guestPacket(p,d))
+  c.on('error',fail);c.on('close',fail)
+ })
+}
 function challenge(){
  const boss=bossFor(active.id)
  if(!boss||!inReach(active)||engaged())return visitSite(active)
- spawn(boss);battle()
+ openParty(boss,false)
 }
 const campKey='realmwalker.fire.3'
 let camp=null
@@ -1720,7 +2038,7 @@ function currentCamp(){
  return camp
 }
 const campingHere=()=>!!currentCamp()&&live()&&!!lastFix&&accuracyM<=45&&window.realm.range(camp)<=65
-const engaged=()=>!!(s.foe&&(s.foe.engaged||s.foe.boss||s.foe.turn))
+const engaged=()=>!!party||!!(s.foe&&(s.foe.engaged||s.foe.boss||s.foe.turn))
 function lightFire(){
  if(currentCamp()||s.bigLogs<10||!validFix())return campPanel()
  const spot=window.realm.campSpot()
@@ -1874,9 +2192,9 @@ function impact(f,damage){
  $('lostHP').style.width=100*left/f.max+'%'
  $('enemyHP').textContent=left+' / '+f.max+' HP'
  const splat=$('splat')
- if(empoweredShot(f))splat.classList.add('empowered')
+ if(party?party.members[party.index]?.role==='Archer'&&f.shots%3===2:empoweredShot(f))splat.classList.add('empowered')
  splat.textContent='−'+damage;splat.hidden=false
- if(!left)$('content').querySelector('.roundNote').textContent=f.name+' defeated!'
+ if(!left&&!party)$('content').querySelector('.roundNote').textContent=f.name+' defeated!'
 }
 const bossMoves={8:'Fire Breath',9:'Multi Scratch',10:'Fireball'}
 const bossMove=f=>f.boss&&f.turn%3===2?bossMoves[f.icon]:''
@@ -1886,6 +2204,7 @@ function bossHits(f){
  return times.map((at,i)=>({at,damage:Math.floor(total/times.length)+(i<total%times.length?1:0)}))
 }
 function playMove(action){
+ if(party)return submitParty(action)
  const f=s.foe,view=$('arena')||$('enemyHP')
  if(!f||!view||view.dataset.motion)return
  if(action===2)return fight(action)
@@ -1947,12 +2266,12 @@ function incomingDamage(f){
  return f.boss&&f.guard?Math.ceil(raw/2):raw
 }
 function combatVitals(f){
- const max=maxHP(),next=incomingDamage(f),lethal=next>=s.hp,low=s.hp<=max*.25
+ const max=maxHP(),next=party?partyHit(party.members.find(m=>m.id===party.self),party):incomingDamage(f),lethal=next>=s.hp,low=s.hp<=max*.25
  const warning=lethal?'Next hit lethal':low?'Low HP':''
  const meter=(label,value,cap,detail)=>`<div class="battleMeter" role="meter" aria-label="Your ${label}" aria-valuemin="0" aria-valuemax="${cap}" aria-valuenow="${value}"><span style="width:${100*value/cap}%"></span><b>${label}</b><strong>${value} / ${cap}</strong><em>${detail}</em></div>`
  return `<div class="heroStats battleVitals${warning?' danger':''}" id="heroStats">${meter('HP',s.hp,max,warning||s.role||'Adventurer')}${meter('Mana',s.mana,100,'')}</div>`
 }
-function duelView(f,note,warning){
+function duelView(f,note,warning,partyUI=null){
  effects.bossMusic(!!f.boss)
  clearTrail()
  dismissRecovery()
@@ -1961,19 +2280,21 @@ function duelView(f,note,warning){
  const scene=window.realm.model?'<canvas id="arena" width="540" height="720" data-kind="'+f.icon+'" data-unarmed="'+(s.weapon?0:1)+'" data-fight="'+duelId+'"></canvas>':art(f.icon,'large')
  const msg=bossMove(f)?bossMove(f)+(f.guard?' · Braced':braceWait(f)?' incoming · Brace recovering':' incoming · Brace now'):f.guard?'Counter ready · Double damage':warning&&!f.training?'Heavy attack coming · Brace now':note
  const actions=moves(f),scroll=again?$('quickItems')?.scrollLeft||0:0
- const top='<div class="foeStats"><small>'+(f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
+ const top='<div class="foeStats"><small>'+(partyUI?'Round '+(party.turn+1)+' · '+(bossMove(f)||'Tavern siege'):f.boss?'Tavern siege':'Wild encounter')+'</small><h2>'+f.name+' · Lv '+f.level+'</h2>'+enemyMeter(f)+'<span id="enemyHP">'+f.hp+' / '+f.max+' HP</span></div>'
  const status=combatVitals(f)
- const lower='<div class="commands" id="commands"><div class="roundNote">'+msg+'</div>'+actions+status+'<div id="combatTip" role="status" hidden></div></div>'
+ const lower='<div class="commands" id="commands">'+(partyUI?'<div class="partyBar">'+partyUI.strip+'</div><div id="partyClock"></div>':'<div class="roundNote">'+msg+'</div>')+actions+status+'<div id="combatTip" role="status" hidden></div></div>'
  const sheet=$('sheet')
  sheet.classList.remove('recap');sheet.classList.add('duel')
  sheet.classList.toggle('siege',!!f.boss)
  $('content').innerHTML=scene+'<button id="battlefield" aria-label="Regular attack" onclick="playMove(0)"></button><span id="splat" role="status" hidden></span>'+top+lower
  bindCombatBar(scroll)
+ if(partyUI&&!partyUI.controls)for(const button of document.querySelectorAll('#commands button,#battlefield'))button.disabled=true
  if(!sheet.open)sheet.showModal()
  $(visit?.menu?'tradeList':'content').scrollTop=0
 }
 
 function battle(note=''){
+ if(party)return party.phase==='lobby'?lobbyView():partyView()
  const f=s.foe
  if(!f)return hide()
  if(f.boss&&f.slot!==cycle()){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();return show('The siege has ended','<p>The tavern is quiet again.</p>')}
@@ -1983,10 +2304,11 @@ function battle(note=''){
  duelView(f,note,warning)
 }
 function closePanel(){
+ if(party)return leaveParty()
  if(s.foe&&!s.foe.training&&document.getElementById('battlefield'))return retreat()
  hide()
 }
-function retreat(){s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();hide();window.realm.repaint()}
+function retreat(){if(party)return leaveParty();s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw();hide();window.realm.repaint()}
 function victory(f){
  sound('victory')
  const before=classQuest(),base=f.boss?160:35
@@ -2013,6 +2335,7 @@ function victory(f){
 }
 
 function fight(action,rolled){
+ if(party)return submitParty(action)
  const f=s.foe
  if(!f)return
  if(f.boss&&f.slot!==cycle())return battle()
@@ -2337,6 +2660,7 @@ setInterval(()=>{
  if(cycle()===previousCycle)return
  previousCycle=cycle()
  s.wins={}
+ if(party)leaveParty('The siege has ended.')
  if(s.foe?.boss){s.foe=null;if($('sheet').open)show('Siege ended','<p>A new round of tavern encounters has begun.</p>')}
  draw();window.realm?.repaint()
 },10000)

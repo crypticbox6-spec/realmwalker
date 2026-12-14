@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="80"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="81"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1022,6 +1022,32 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
 .campKitchen{background:var(--binding);border-color:#926339}
 .duel .commands .moves button:not(:first-child){background:var(--oak);border-color:#95683d;color:var(--pearl)}
 #sheet:not(.duel) button.active:not(.stockTile),#innTrade button.active{background:var(--garnet);color:#ffebbd;border-color:#dba35b;box-shadow:var(--relief)}
+.lobby{text-align:left}
+#partyClock{text-align:center;color:#ffe39c;font:700 15px/1.25 var(--ui);font-variant-numeric:tabular-nums}
+.seat{display:flex;align-items:center;gap:10px;background:#190b08aa;border:1px solid #b889545e;min-height:48px;margin:5px 0;padding:5px 9px;border-radius:8px}
+.seat .art{width:34px}
+.seat strong{font:700 15px var(--display);color:#ffdea4}
+.seat em,.partyNote,.share em{display:block;font-size:12px}
+.seat b{font-size:12px;margin-left:auto;color:#efc475}
+.emptySeat{justify-content:center;color:#c2a589;border-style:dashed;font:italic 14px var(--display)}
+.partyNote,.invite,.share{text-align:center;margin:10px 0}
+.invite{display:block;color:#ffdc80;letter-spacing:1px}
+.share summary{cursor:pointer;color:#ffda91;font-size:14px;padding:6px}
+#inviteCode{background:#190d09;border:1px solid #b98a53;border-radius:6px;width:104px;padding:8px 4px;color:white;font-size:16px;text-transform:uppercase}
+#commands .partyBar{width:100%;display:flex;gap:3px;pointer-events:none}
+.ally{flex:1;min-width:0;position:relative;border-radius:6px;background:#190c08ee;border:1px solid #906642;padding:3px 2px;text-align:center;font:600 11px/1.16 var(--ui);color:#fff1c5}
+.ally em{font:500 10px var(--ui);display:block}
+.ally .meter{height:4px;margin:3px 2px 0}
+.ally .meter b{background:linear-gradient(90deg,#b53c20,#ff9264)}
+.ally.current{border-color:#ffd574;box-shadow:inset 0 0 10px #eb8d3a76}
+.ally.fallen{opacity:.6}
+.ally>b{position:absolute;top:-18px;left:50%;transform:translateX(-50%);background:#801713;color:white;padding:3px;border-radius:5px}
+#commands #partyClock{font-size:clamp(11px,3.4vw,14px);margin:auto;padding:4px 8px;background:#160c09ed;border-radius:7px}
+#commands:has(.partyBar) .actionBar{right:2px;gap:4px}
+#commands:has(.partyBar) .abilityKey span{width:clamp(36px,6dvh,50px)}
+#commands:has(.partyBar) .abilityKey{font-size:10px}
+#sheet:has(.partyBar) #arena{mask-image:none;-webkit-mask-image:none}
+@media(orientation:landscape){#commands:has(.partyBar) .actionBar{top:26%;flex-direction:row;right:4px}#commands:has(.partyBar){gap:2px}#commands:has(.partyBar) .quickUse{width:36px;height:36px;min-height:36px}#commands:has(.partyBar) .ally em{display:none}}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -1046,5 +1072,5 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
 <div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=80"></script><script src="game.js?v=80"></script>
+<script src="map.js?v=81"></script><script src="link.js?v=81"></script><script src="game.js?v=81"></script>
 </html>
