@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="83"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="85"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -1087,6 +1087,17 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
  #sheet.duel .partyStage~#commands .quickUse{min-height:36px;width:36px;height:36px}
  #sheet.duel .partyStage~#commands{gap:2px 4px}
 }
+.art.relic{display:inline-block;border-radius:18%;flex:none}
+#sheet.duel #commands .abilityKey span.art.relic{width:100%;height:100%;border:0}
+#healChoices{position:absolute;inset:0;z-index:120;background:#060c0ac9;display:grid;place-items:center;pointer-events:auto;overflow:auto;touch-action:pan-y}
+#healChoices section{width:min(90%,370px);margin:auto;background:linear-gradient(#284437,#0f201e);padding:14px;border:2px solid #d5ac69;border-radius:20px;color:#ffe7b7;text-align:center}
+#healChoices button{display:flex;align-items:center;gap:10px;width:100%;padding:6px 12px;margin-top:6px;justify-content:center;font-size:14px}
+#healChoices button span{flex:1;text-align:left}
+#healChoices small{display:block;margin:3px 0}
+#healChoices .meter b{background:#63d692}
+#healChoices button>b{color:#a4f3b7}
+.healFace{width:44px;height:44px;border-radius:50%;background:radial-gradient(#746548,#21170d);border:1px solid #daa75e}
+.setFilter{width:100%;border:1px solid #b78e51;border-radius:10px;font:600 16px Georgia;color:#ffe3a8;background:#291b14;padding:10px;margin:4px auto 10px}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -1111,5 +1122,5 @@ footer nav .art,#innDock .art{border-radius:8px;border-color:#bf8c50;box-shadow:
 <div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=83"></script><script src="link.js?v=83"></script><script src="game.js?v=83"></script>
+<script src="map.js?v=85"></script><script src="link.js?v=85"></script><script src="game.js?v=85"></script>
 </html>

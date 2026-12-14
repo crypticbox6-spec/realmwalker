@@ -228,6 +228,7 @@ for(const k of ['melee','magic','range']){
 }
 s.diamonds??=0;s.extraSlots??=0;s.held??={}
 s.role??=''
+s.kit??={}
 s.pastCombat??=0
 s.look??={gender:'Male',skin:'Honey',cut:'Swept',hair:'Chestnut',coat:'Teal'}
 if(s.foe?.partyBattle){s.foe=null;if(s.hp<=0)s.hp=50}
@@ -256,15 +257,16 @@ function nextXP(x){
 }
 
 const maxHP=()=>100+(level()-1)*5
-window.wardenGear=()=>draft?{...draft,role:s.role,head:previewGear?s.head:0,body:previewGear?s.body:0}:{...s.look,role:s.role,head:s.head,body:s.body,weapon:s.weapon}
+window.wardenGear=()=>draft&&previewGear?gearKit(draft):draft?{...draft,role:s.role,head:previewGear?s.head:0,body:previewGear?s.body:0}:gearKit()
 const plates=['','armor','pineMail','sunPlate','tidePlate','duskPlate','emberPlate']
 const defenses=[0,4,6,9,13,18,24]
-const armor=()=>(s.head===1?2:0)+defenses[s.body||0]
+const armor=()=>Math.round(((s.head===1?2:0)+defenses[s.body||0]+wornPieces().reduce((n,x)=>n+(x.slot==='weapon'?0:x.stat),0))*(s.role==='Warrior'&&synergy()>=2?1.1:1))
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const kitCells={2:5,15:6,33:8,34:7,36:9,37:10,38:11}
 const gearArt=(cell,cls='',color='')=>'<span aria-hidden="true" class="art kitArt '+cls+(color?' dyed':'')+'" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%;'+(color?'--dye:'+color:'')+'"></span>'
 const art=(i,cls='')=>
+ i>=80?relicArt(i,cls):
  i===78?'<span class="art portalArt '+cls+'" aria-hidden="true"></span>':
  i>=70?'<span aria-hidden="true" class="art plateArt plate'+i+' '+cls+'" style="background-position:'+Math.min(2,i-70)*50+'% 50%"></span>':
  i>=41?'<span aria-hidden="true" class="art tierArt '+cls+'" style="background-position:'+(i-41)%5*25+'% '+Math.floor((i-41)/5)*25+'%"></span>':
@@ -443,7 +445,7 @@ function turnIn(i){
  draw();lessonJournal()
 }
 function lessonHat(){
- return ({Archer:'leatherHelm',Warrior:'helm',Mage:'wizardHat'})[s.role]||'helm'
+ return ({Priest:'diadem',Archer:'leatherHelm',Warrior:'helm',Mage:'wizardHat'})[s.role]||'helm'
 }
 // Carry forward the original 45 gold purchase if this save is midway through training.
 if(['headgear','supplies'].includes(s.lesson)&&!s.lessonHatPaid&&s.helm){
@@ -530,6 +532,7 @@ function show(title,body,actions='',tag='Realmwalker'){
 }
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
+ crozier:[81,'Dawn crozier',12],diadem:[82,'Sun diadem',20],scaleShard:[84,'Dragon scale',80],moonFang:[85,'Moon fang',80],hellHeart:[86,'Demon heart',80],
  portalScroll:[78,'Boss Portal Scroll',0],
  cooked:[39,'Cooked River Trout',0],
  woodHelm:[33,'Wooden helm',20],wizardHat:[34,'Wizard hat',20],leatherHelm:[35,'Leather helm',20],
@@ -658,15 +661,107 @@ const recipes=[
  ...gates.slice(1).map((g,i)=>[plates[i+2],{[metals[i+1]]:6,[woods[i+1]]:3,pelts:2},100*(i+1),g]),
  ['woodHelm',{logs:6,ores:1},45,3],['wizardHat',{pelts:2,gems:1},45,3],['leatherHelm',{pelts:3,logs:1},45,3]
 ]
+recipes.push(['diadem',{gems:1,ores:2},45,3],['crozier',{logs:3,gems:1},45,1])
+const orders={
+ Warrior:'Ironguard|Steelguard|Sunsteel|Frostguard|Bloodsteel|Obsidian|Titan|Dreadknight|Infernal|Dragonlord|Divine Champion|Dragonscale|Bloodfang|Hellforged',
+ Archer:'Leather|Studded Leather|Greenwood|Wolfhide|Shadowhide|Dragonhide|Nightstalker|Wyvern|Phoenix|Windrunner|Eclipse Hunter|Elder Dragonhide|Direwolf|Soulstalker',
+ Mage:'Apprentice|Enchanter|Pyromancer|Frostweaver|Stormcaller|Archmage|Voidweaver|Celestial|Eternal Flame|Astral|Sovereign|Dragonfire|Moonweaver|Demonic',
+ Priest:'Acolyte|Dawnkeeper|Sunseeker|Mistcaller|Sanctuary|Seraph|Lightbinder|Oracle|Everlight|Star Shepherd|Ascendant|Dawnscale|Moonlit Grace|Ashen Saint'
+}
+const regalia={},patterns=[],slots=['head','chest','gloves','belt','trousers','boots','weapon']
+const catalysts=['scaleShard','moonFang','hellHeart']
+const setColors=['#acada3','#769bac','#edb53c','#68d6ef','#cb394a','#8354ac','#d28246','#554994','#ff622e','#4eedb5','#ffe79d','#cc6040','#92b7ec','#d342a1']
+const boons={
+ Warrior:['+10% defense','Reflect 10% of damage','Flaming Taunt deals 130% damage'],
+ Archer:['+10% damage','Third shot ignites for +30% power','Five-arrow Volley · 240% damage'],
+ Mage:['+15% damage','Spells cost 20% less','Every third attack adds a meteor hit'],
+ Priest:['+10% healing','Heal costs 20% less','Heal also restores 10 MP to the target']
+}
+for(const [col,role] of Object.keys(orders).entries()){
+ orders[role].split('|').forEach((name,t)=>{
+  const level=[5,10,20,30,40,50,60,70,80,90,100,40,60,80][t],rank=t<11?t:[6,8,10][t-11]
+  const rarity=['Common','Uncommon','Rare','Rare','Epic','Epic','Legendary','Legendary','Mythic','Mythic','Divine','Legendary','Mythic','Divine'][t]
+  const set={role,name,col,t,level,rank,rarity,color:setColors[t]}
+  const mat=gates.findLastIndex(n=>n<=level)
+  slots.forEach((slot,i)=>{
+   const icon=100+patterns.length,k='kit'+icon
+   const label=[['Helm','Hood','Crown','Diadem'][col],['Plate','Jerkin','Robe','Vestment'][col],'Gloves','Belt','Leggings','Boots',['Blade','Bow','Staff','Crozier'][col]][i]
+   const stat=i===6?6+rank*2:i===1?4+rank*2:1+Math.floor(rank/2)
+   const piece={...set,slot,stat,i,k}
+   s[k]??=0;regalia[k]=piece;patterns.push(piece)
+   items[k]=[icon,name+' '+label,20+rank*15]
+   const needs={[metals[mat]]:(i===1||i===6?4:2)+Math.floor(rank/3),[woods[mat]]:2+Math.floor(rank/3)}
+   if(t>=11)needs[catalysts[t-11]]=1
+   else if(rank>=2)needs.gems=Math.ceil(rank/3)
+   recipes.push([k,needs,50*(rank+1),t===0?1:level])
+  })
+ })
+}
+function relicArt(i,cls){
+ const p=patterns[i-100],size=i<84?2:4,cell=p?p.i%4*4+p.col:i<84?i-80:12+i-84
+ const img=p&&p.i<4?'regalia':i<84?'priest':'relics'
+ const step=100/(size-1)
+ return '<span aria-hidden="true" class="art relic '+cls+'" style="background:url('+img+'.webp) '+cell%size*step+'% '+Math.floor(cell/size)*step+'% / '+size*100+'% '+size*100+'% no-repeat;'+(p?'filter:hue-rotate('+[0,190,20,165,335,242,40,270,350,120,55,12,160,292][p.t]+'deg);box-shadow:inset 0 0 0 1px '+p.color:'')+'"></span>'
+}
+function eligible(k){
+ const p=regalia[k]
+ return p?p.role===s.role&&lvl(s.combat)>=p.level:k==='crozier'?s.role==='Priest':!hatClass[k]||hatClass[k]===s.role
+}
+function checkKit(){
+ for(const [slot,k] of Object.entries(s.kit))if(!s[k]||regalia[k]?.slot!==slot||!eligible(k))delete s.kit[slot]
+ if((regalia[s.weapon]||s.weapon==='crozier')&&(!s[s.weapon]||!eligible(s.weapon)))s.weapon=''
+ if(s.craftPin&&!eligible(s.craftPin))s.craftPin=''
+}
+function wornPieces(){return [...Object.values(s.kit),s.weapon].map(k=>regalia[k]).filter(Boolean)}
+function matching(p){return wornPieces().filter(x=>x.name===p.name).length}
+function synergy(){
+ const counts={}
+ for(const x of wornPieces())counts[x.name]=(counts[x.name]||0)+1
+ return Math.max(0,...Object.values(counts))
+}
+function weaponMotion(){return regalia[s.weapon]||s.weapon==='crozier'?({Warrior:'sword',Mage:'staff',Archer:'bow',Priest:'staff'})[s.role]:s.weapon}
+function gearKit(look=s.look){
+ const gear={...look,role:s.role,head:s.head,body:s.body,weapon:weaponMotion(),holy:s.weapon==='crozier'||regalia[s.weapon]?.role==='Priest',trim:{},colors:{...look.colors}}
+ for(const p of wornPieces()){
+  gear.trim[p.slot]=p.color
+  if(p.slot==='head'){gear.head=[1,'leatherHelm','wizardHat','diadem'][p.col];gear.colors[gear.head===1?'helm':gear.head]=p.color}
+  if(p.slot==='chest'){gear.body=1;gear.colors.armor=p.color}
+  gear.colors[p.slot]=p.color
+ }
+ return gear
+}
+function pieceInfo(p){
+ const n=matching(p)
+ return '<p>'+p.rarity+' · '+p.role+' · Combat '+p.level+'<br>'+craftStats(p.k)+'</p><strong>'+p.name+' · '+n+'/7</strong>'+boons[p.role].map((text,i)=>'<p style="margin:4px;color:'+(n>=2*i+2?'#9af2b5':'#dac59f')+'">'+(i*2+2)+' pieces · '+text+'</p>').join('')
+}
+function kitItem(k){
+ const p=regalia[k]
+ const button=eligible(k)?btn(worn(k)?'Remove':'Equip',"wearPiece('"+k+"')"):''
+ show(items[k][1],art(items[k][0],'large')+pieceInfo(p),button+sellGear(k)+btn('Back',"panel('bag')",''))
+}
+function wearPiece(k){
+ if(!regalia[k]||!eligible(k)||!s[k])return
+ const slot=regalia[k].slot
+ if(slot==='weapon')s.weapon=worn(k)?'':k
+ else if(worn(k))delete s.kit[slot]
+ else{
+  if(slot==='head')s.head=0
+  if(slot==='chest')s.body=0
+  s.kit[slot]=k
+ }
+ sound('equip');draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
+}
 const isArmor=k=>plates.includes(k)||k==='helm'
-const pinnedRecipe=()=>recipes.findIndex(([k])=>k===s.craftPin)
+const pinnedRecipe=()=>recipes.findIndex(([k])=>k===s.craftPin&&eligible(k))
 const recipeLevel=i=>recipes[i][3]||1
-function craftLimit([,needs,,gate=1]){
- if(lvl(s.craft)<gate)return 0
+function craftLimit([k,needs,,gate=1]){
+ if(!eligible(k)||lvl(s.craft)<gate)return 0
  return Math.min(...Object.entries(needs).map(([key,n])=>Math.floor(s[key]/n)))
 }
 function canMake(recipe){return craftLimit(recipe)>0}
 function craftStats(k){
+ if(regalia[k])return '+'+regalia[k].stat+(regalia[k].slot==='weapon'?' Attack':' Defense')+' · '+regalia[k].rarity
+ if(k==='crozier')return '+3 Attack · Priest'
  if(hatClass[k])return '+5 Combat · '+hatClass[k]
  if(k==='helm')return '+2 Defense · Head'
  if(plates.includes(k))return '+'+defenses[plates.indexOf(k)]+' Defense · Chest'
@@ -674,6 +769,8 @@ function craftStats(k){
 }
 function gearChange(k){
  if(worn(k))return 'Currently equipped'
+ if(regalia[k])return regalia[k].role+' · Combat '+regalia[k].level+' · '+matching(regalia[k])+'/7 worn'
+ if(k==='crozier')return 'Priest weapon'
  if(hatClass[k]&&hatClass[k]!==s.role)return 'Only '+hatClass[k]+'s can equip this item.'
  if(!isArmor(k)&&!hatClass[k])return 'Use from your backpack or during combat.'
  const head=k==='helm'||hatClass[k]
@@ -682,6 +779,7 @@ function gearChange(k){
  return 'Wearing '+items[old][1]+' · '+craftStats(old).split(' · ')[0]
 }
 function materialSource(k){
+ if(catalysts.includes(k))return 'Defeat the '+['Dragon','Werewolf','Demon'][catalysts.indexOf(k)]
  if(metals.includes(k))return 'Mining · Lv '+gates[metals.indexOf(k)]
  if(woods.includes(k))return 'Woodcutting · Lv '+gates[woods.indexOf(k)]
  return {fish:'Fishing · Lv 1',gems:'Tavern chests',pelts:'Defeat wolves'}[k]
@@ -693,11 +791,13 @@ function recipePin(){
  if(lvl(s.craft)<recipeLevel(i))missing.unshift('Crafting Lv '+recipeLevel(i))
  return btn(art(items[k][0])+'<span><small>TRACKING</small><strong>'+items[k][1]+'</strong><em>'+(missing.length?'Need '+missing.join(' · '):'Ready to craft')+'</em></span><b>›</b>','recipeView('+i+')','craftPin')
 }
-function workshop(tab='Armor'){
- enterMenu('workshop',()=>workshop(tab))
+function workshop(tab='Armor',group='all'){
+ enterMenu('workshop',()=>workshop(tab,group))
  const readyCount=recipes.filter(canMake).length
+ const sets=patterns.filter(p=>p.i===0&&eligible(p.k))
+ const selector=tab==='Armor'&&sets.length?'<select class="setFilter" aria-label="Choose equipment set" onchange="workshop(\'Armor\',this.value)"><option value="all">All usable gear · '+s.role+'</option><option '+(group==='Basics'?'selected':'')+'>Basics</option>'+sets.map(p=>'<option value="'+p.name+'" '+(group===p.name?'selected':'')+'>'+p.name+' · Lv '+p.level+(p.t>=11?' · Boss':'')+'</option>').join('')+'</select>':''
  const tabs=['Armor','Supplies','Ready'].map(t=>btn(t+(t==='Ready'?' · '+readyCount:''),"workshop('"+t+"')",t===tab?'active':'')).join('')
- const cards=recipes.map((_,i)=>i).filter(i=>tab==='Ready'?canMake(recipes[i]):tab==='Armor'?i>=3:i<3)
+ const cards=recipes.map((_,i)=>i).filter(i=>eligible(recipes[i][0])).filter(i=>tab==='Ready'?canMake(recipes[i]):tab==='Armor'?i>=3&&(group==="all"||(regalia[recipes[i][0]]?.name||"Basics")===group):i<3)
  cards.sort((a,b)=>recipeLevel(a)-recipeLevel(b))
  const list=cards.map(i=>{
   const [k,needs]=recipes[i],limit=craftLimit(recipes[i]),gate=recipeLevel(i)
@@ -708,16 +808,17 @@ function workshop(tab='Armor'){
  }).join('')
  const cover='<div class="forgeCover"><small>CRAFTING · LV '+lvl(s.craft)+'</small><h3>Workshop</h3>'+xpBar(s.craft)+'<span>'+nextXP(s.craft)+'</span></div>'
  const empty='<p>No recipes are ready yet. Choose a recipe to see which materials you need and where to find them.</p>'+btn('Browse recipes',"workshop('Armor')")
- show('Crafting',cover+recipePin()+'<div class="tabs forgeTabs">'+tabs+'</div><div class="recipeBook">'+(list||empty)+'</div>',btn('Backpack',"panel('bag')",''),s.craft.toLocaleString()+' Crafting XP')
+ show('Crafting',cover+recipePin()+'<div class="tabs forgeTabs">'+tabs+'</div>'+selector+'<div class="recipeBook">'+(list||empty)+'</div>',btn('Backpack',"panel('bag')",''),s.craft.toLocaleString()+' Crafting XP')
 }
 function pinCraft(i,qty){
+ if(!recipes[i]||!eligible(recipes[i][0]))return
  const k=recipes[i][0]
  s.craftPin=s.craftPin===k?'':k
  draw();recipeView(i,qty,true)
 }
 function recipeView(i,qty=1,keep=false){
  const r=recipes[i]
- if(!r)return
+ if(!r||!eligible(r[0]))return
  const [k,needs,xp,gate=1]=r,max=craftLimit(r),locked=lvl(s.craft)<gate
  const scroll=keep?$(visit?.menu?'tradeList':'content').scrollTop:0
  qty=Math.max(1,Math.min(qty,max))
@@ -732,7 +833,7 @@ function recipeView(i,qty=1,keep=false){
  const action=locked?'Requires Crafting Lv '+gate:!max?'Missing materials':'Craft '+qty+' · +'+(skillXP('craft',xp)*qty).toLocaleString()+' XP'
  const track=btn(s.craftPin===k?'Untrack recipe':'Track recipe','pinCraft('+i+','+qty+')','trackRecipe')
  const controls='<div class="forgeActions">'+qtyButtons+btn(action,'makeItem('+i+','+qty+',this)','primary',!max)+track+'</div>'
- show(items[k][1],preview+info+controls,'','Crafting Lv '+gate+' · '+s[k]+' in bag')
+ show(items[k][1],preview+(regalia[k]?pieceInfo(regalia[k]):'')+info+controls,'','Crafting Lv '+gate+' · '+s[k]+' in bag')
  $(visit?.menu?'tradeList':'content').scrollTop=scroll
 }
 function makeItem(i,count=1,button){
@@ -748,9 +849,9 @@ function makeItem(i,count=1,button){
  giveItem(k,count);s.craft+=xp;progress('made',count)
  if(s.craftPin===k)s.craftPin=''
  sound('craft');draw()
- const unlocked=recipes.filter(([,,,gate])=>gate>old&&gate<=lvl(s.craft)).map(([key])=>items[key][1])
+ const unlocked=recipes.filter(([key,,,gate])=>eligible(key)&&gate>old&&gate<=lvl(s.craft)).map(([key])=>items[key][1])
  const news=lvl(s.craft)>old?'<p>Crafting level '+lvl(s.craft)+(unlocked.length?'<br>Unlocked '+unlocked.join(', '):'')+'</p>':''
- const result='<div class="forgePreview finished">'+art(items[k][0])+'<strong>'+items[k][1]+' × '+count+'</strong><em>Added to backpack · '+s[k]+' owned</em></div><div role="status" class="craftGain">+'+xp.toLocaleString()+' Crafting XP</div>'+xpBar(s.craft)+nextXP(s.craft)+news
+ const result='<div class="forgePreview finished">'+art(items[k][0])+'<strong>'+items[k][1]+' × '+count+'</strong><em>'+(s.held[k]?'Held until space opens':'Added to backpack · '+s[k]+' owned')+'</em></div><div role="status" class="craftGain">+'+xp.toLocaleString()+' Crafting XP</div>'+xpBar(s.craft)+nextXP(s.craft)+news
  const tab=i<3?'Supplies':'Armor'
  show('Craft complete',result,'<div class="forgeActions">'+btn('Backpack',"panel('bag')")+btn('More recipes',"workshop('"+tab+"')",'')+'</div>','Crafting · Lv '+lvl(s.craft))
 }
@@ -790,7 +891,7 @@ function guideBody(k,n){
   [8,9,10].map(i=>oddsRow(i,names[i-4],'Lv 25–100 · '+bossMoves[i],'⅓')).join('')+
   '<p>Bossing adds one damage per level against bosses. A win grants '+skillXP(k,100)+' Bossing XP. Defeated bosses stay gone until the next rotation. The three test bosses start near your first GPS fix. Each returns at the next rotation after defeat. The test tavern stays peaceful.</p>'
  if(k==='craft')return summary('Crafting uses materials in your backpack. Recipes unlock by Crafting level.')+
-  recipes.map((_,i)=>i).sort((a,b)=>recipeLevel(a)-recipeLevel(b)).map(i=>{
+  recipes.map((_,i)=>i).filter(i=>eligible(recipes[i][0])).sort((a,b)=>recipeLevel(a)-recipeLevel(b)).map(i=>{
    const [key,,xp]=recipes[i],gate=recipeLevel(i)
    return oddsRow(items[key][0],items[key][1],'Lv '+gate+' · '+skillXP(k,xp)+' XP',n>=gate?'Available':'Locked',n<gate)
   }).join('')
@@ -898,8 +999,8 @@ function playTool(h,done=false){
   if(done)a.dataset.done='1'
  }
 }
-const starters={sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
-const classWeapons={Warrior:'sword',Mage:'staff',Archer:'bow'}
+const starters={crozier:'Holy light',sword:'Sword swing',staff:'Air blast',bow:'Arrow shot'}
+const classWeapons={Priest:'crozier',Warrior:'sword',Mage:'staff',Archer:'bow'}
 function grantClassWeapon(){
  const k=classWeapons[s.role]
  if(!k||s.welcome==='claimed')return ''
@@ -908,27 +1009,28 @@ function grantClassWeapon(){
  return k
 }
 function worn(k){
- return s.weapon===k||s.head===k||k==='helm'&&s.head===1||k===plates[s.body]
+ return !!k&&(Object.values(s.kit).includes(k)||s.weapon===k||s.head===k||k==='helm'&&s.head===1||k===plates[s.body])
 }
 const outfitCells={scarf:0,cape:1,belt:2,boots:3,trousers:4,chest:5,head:6,weapon:9}
 function equipmentView(){
  enterMenu('equipmentView',equipmentView)
  const colors=outfitDefaults(),lesson=s.lesson==='character'
  function slot(label,key,itemKey){
+  itemKey=s.kit[key]||itemKey
   const base=itemKey===undefined,empty=!base&&!itemKey
   const tint=s.look.colors?.[key],color=base?(validDye(tint)?tint:colors[key]):'none'
   const image=base||empty?gearArt(outfitCells[key],'',base?color:''):art(items[itemKey][0])
   const title=base?label:empty?'Empty':items[itemKey][1]
   return '<div class="wearSlot '+(base?'cloth':empty?'vacant':'worn')+'" aria-label="'+label+' · '+title+'">'+image+'<span>'+label+'</span>'+(base?'':'<strong>'+title+'</strong>')+'</div>'
  }
- const left=slot('Head','head',s.head===1?'helm':s.head)+slot('Scarf','scarf')+slot('Chest','chest',plates[s.body])+slot('Weapon','weapon',s.weapon)
+ const left=slot('Head','head',s.head===1?'helm':s.head)+(s.kit.gloves?slot('Gloves','gloves'):slot('Scarf','scarf'))+slot('Chest','chest',plates[s.body])+slot('Weapon','weapon',s.weapon)
  const right=slot('Cape','cape')+slot('Belt','belt')+slot('Pants','trousers')+slot('Boots','boots')
  const rack='<div class="loadout"><div>'+left+'</div><div class="wearModel">'+model()+'</div><div>'+right+'</div></div>'
  const next=lesson?btn('Find the shop',"lessonNext('supplies')"):btn('Backpack',"panel('bag')")+btn('Character','character()','')
  show('Equipment',rack,next,(s.role||'Adventurer')+' · Defense +'+armor()+' · Combat '+combatLabel())
 }
 function wearWeapon(k){
- if(!starters[k]||!s[k])return
+ if(!eligible(k)||!starters[k]||!s[k])return
  if(s.lesson==='weapon'){
   if(k!==classWeapons[s.role])return
   sound('equip');s.weapon=k;return lessonNext('character')
@@ -1180,13 +1282,14 @@ function sellGear(k){
  return !s.lesson&&sellable(k)?btn('Sell one · '+gold(items[k][2]),"sell('"+k+"',true)",'buy'):''
 }
 
-const hatClass={woodHelm:'Warrior',wizardHat:'Mage',leatherHelm:'Archer'}
-const goblinHats=Object.keys(hatClass)
+const hatClass={diadem:'Priest',woodHelm:'Warrior',wizardHat:'Mage',leatherHelm:'Archer'}
+const classHats=Object.keys(hatClass),goblinHats=classHats.filter(k=>k!=='diadem')
 function checkHeadgear(){
- if(goblinHats.includes(s.head)&&(!s[s.head]||hatClass[s.head]!==s.role))s.head=0
+ checkKit()
+ if(classHats.includes(s.head)&&(!s[s.head]||hatClass[s.head]!==s.role))s.head=0
 }
 checkHeadgear()
-const combatBonus=()=>goblinHats.includes(s.head)&&s[s.head]>0&&hatClass[s.head]===s.role?5:0
+const combatBonus=()=>classHats.includes(s.head)&&s[s.head]>0&&hatClass[s.head]===s.role?5:0
 const combatLabel=()=>lvl(s.combat)+(combatBonus()?' +5':'')
 function goblinLoot(random=Math.random){
  const loot=[['gold',1+Math.floor(random()*10)],['bones',1]]
@@ -1197,9 +1300,10 @@ function goblinLoot(random=Math.random){
 
 function equip(k){
  if(!s[k])return
- if(plates.includes(k))s.body=worn(k)?0:plates.indexOf(k)
- else if(k==='helm'||goblinHats.includes(k)){
+ if(plates.includes(k)){delete s.kit.chest;s.body=worn(k)?0:plates.indexOf(k)}
+ else if(k==='helm'||classHats.includes(k)){
   if(k!=='helm'&&hatClass[k]!==s.role)return
+  delete s.kit.head
   const id=k==='helm'?1:k
   s.head=s.head===id?0:id
  }else return
@@ -1211,12 +1315,13 @@ function equip(k){
 function item(k){
  if(k==='portalScroll')return portalList()
  if(k!=='bigLogs')enterMenu('item',()=>s[k]?item(k):panel('bag'))
- if(goblinHats.includes(k)){
+ if(regalia[k])return kitItem(k)
+ if(classHats.includes(k)){
   const wear=hatClass[k]===s.role?btn(s.head===k?'Remove':'Equip',"equip('"+k+"')"):''
   return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>'+lootNotes[k]+'</p>',wear+sellGear(k)+btn('Back',"panel('bag')",''))
  }
 
- if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
+ if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>'+(k==='crozier'?'Priest only':'All classes')+'</p>',(eligible(k)?btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')"):'')+sellGear(k)+btn('Back',"panel('bag')",''))
  if(catches.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>Cook at a campfire to restore '+fishHP[catches.indexOf(k)]+' HP per meal.'+'</p>',btn('Campfire','campPanel()')+btn('Sell',"panel('sell')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=isArmor(k)
@@ -1302,6 +1407,7 @@ function model(){
 }
 
 const paths={
+ Priest:[80,'Restore 30% of your health or choose a living ally during a siege.','Smite','Heal',20,0],
  Warrior:[20,'Deflect 3 damage from each hit.','Strike','Shield slam',15,1.9],
  Mage:[22,'Restore 15 mana with each spark.','Spark','Starfall',25,2.6],
  Archer:[21,'Every third attack deals double damage.','Quick shot','Volley',20,1.7]
@@ -1340,11 +1446,11 @@ function customize(){
  const fields={gender:'Gender',skin:'Skin tone',cut:'Hair style',beard:'Beard'}
  const styles=Object.entries(fields).map(([k,label])=>'<label'+(k==='beard'?' id="beardField"'+(draft.gender==='Male'?'':' hidden'):'')+'>'+label+'<select onchange="dress(this.name,this.value)" name="'+k+'">'+(k==='gender'&&!styleOptions.gender.includes(draft.gender)?'<option disabled hidden selected>Choose</option>':'')+styleOptions[k].map(v=>'<option'+(v===draft[k]?' selected':'')+'>'+v+'</option>').join('')+'</select></label>').join('')
  const labels={tunic:'Tunic',trousers:'Trousers',boots:'Boots',gloves:'Gloves',belt:'Belt',scarf:'Scarf',cape:'Cape',pack:'Backpack',trim:'Trim'}
- if(s.head){const k=s.head===1?'helm':s.head;labels[k]=items[k][1]}
+ if(s.head&&s.head!=='diadem'){const k=s.head===1?'helm':s.head;labels[k]=items[k][1]}
  if(s.body)labels.armor=items[plates[s.body]][1]
  const defaults=outfitDefaults()
  const colors=Object.entries(labels).map(([k,label])=>picker(k,label,validDye(draft.colors[k])?draft.colors[k]:defaults[k])).join('')
- const preview='<div class="dyePreview">'+model()+'<div class="lookModes"><button id="faceMode" onclick="toggleFace(this)">Show full body</button>'+((s.head||s.body)?'<button id="gearMode" onclick="setGearView(!previewGear)">Show gear</button>':'')+'</div></div>'
+ const preview='<div class="dyePreview">'+model()+'<div class="lookModes"><button id="faceMode" onclick="toggleFace(this)">Show full body</button>'+((s.head||s.body||wornPieces().length)?'<button id="gearMode" onclick="setGearView(!previewGear)">Show gear</button>':'')+'</div></div>'
  const tabs='<div class="tabs styleTabs" role="group" aria-label="Customization"><button id="featuresTab" aria-pressed="true" class="active" onclick="styleTab(false)">Appearance</button><button id="outfitTab" aria-pressed="false" onclick="styleTab(true)">Outfit colors</button></div>'
  show('Customize',name+preview+tabs+'<div id="featuresList" class="wardrobe">'+styles+picker('tint','Hair color',draft.tint)+'</div><div hidden id="outfitList" class="wardrobe dyeGrid">'+colors+'</div>',
  first?btn('Begin training','lessonStart()'):btn('Save look','saveLook()')+btn('Cancel','character()',''),first?'Welcome to Realmwalker':'Appearance')
@@ -1379,7 +1485,7 @@ function dress(k,v){
  if(draft&&k==='tint'&&validDye(v)){draft.tint=v;dyeView(true,false);return}
  if(draft&&Object.prototype.hasOwnProperty.call(outfitDefaults(),k)&&validDye(v)){
   draft.colors[k]=v
-  const head=k==='helm'||goblinHats.includes(k)
+  const head=k==='helm'||classHats.includes(k)
   dyeView(head,head||k==='armor')
   return
  }
@@ -1392,7 +1498,7 @@ function saveLook(){if(!draft)return;s.look={...draft};draft=null;draw();charact
 function meetRowan(){
  enterMenu('meetRowan',meetRowan)
  if(!classQuest())return character()
- show('Choose your class','<div class="mentorScene"><canvas id="mentorFace" width="420" height="420"></canvas></div><div class="speech"><strong>Rowan · Trailkeeper</strong><p>“You’ve grown strong, traveler. You’re ready to choose your class. Will you walk the path of the Warrior, the Mage, or the Archer?”</p><p>“Your first choice keeps your training. You can change classes anytime from Character, but each switch resets Combat to level 1.”</p></div>',btn('See the classes','classes()')+btn('Later','hide()',''),'Combat 5 · Quest')
+ show('Choose your class','<div class="mentorScene"><canvas id="mentorFace" width="420" height="420"></canvas></div><div class="speech"><strong>Rowan · Trailkeeper</strong><p>“You’ve grown strong, traveler. You’re ready to choose your class. Will you walk the path of the Warrior, the Mage, the Archer, or the Priest?”</p><p>“Your first choice keeps your training. You can change classes anytime from Character, but each switch resets Combat to level 1.”</p></div>',btn('See the classes','classes()')+btn('Later','hide()',''),'Combat 5 · Quest')
 }
 function classes(){
  enterMenu('classes',classes)
@@ -1419,6 +1525,7 @@ function chooseRole(role){
  show(role,art(paths[role][0],'large')+(reward?'<p>'+items[reward][1]+(s.weapon===reward?' equipped':' in your backpack')+'</p>':'')+'<p>'+paths[role][1]+'</p><p>Combat level '+lvl(s.combat)+'</p>',btn('Continue','hide()'),first?'Quest complete · Choose your class':'Class changed')
 }
 function abilityArt(role){
+ if(role==='Priest')return art(83)
  if(role==='Taunt')return '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#772114"/><path d="M8 15L32 5 56 15Q55 47 32 59Q9 47 8 15Z" fill="#c5421a" stroke="#f8cc6d" stroke-width="4"/><path fill="#fff3c5" d="M27 15H37L35 36H29ZM28 40H36V48H28Z"/></svg>'
  const volley=role==='Archer',star=role==='Mage',slam=role==='Warrior'
  const color=volley?'#23c59a':star?'#9851ed':slam?'#ee7025':'#3879cb'
@@ -1436,9 +1543,10 @@ function combatSlot(role,action,label,cost,desc,locked){
 function moves(f){
  if(f.training)return '<div class="tapHint">Tap anywhere to attack</div>'
  const role=paths[s.role]
- const desc={Archer:'Rain three arrows down',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
- const special=role?combatSlot(s.role,3,role[3],role[4],desc[s.role]+' for '+Math.round(role[5]*100)+'% of normal damage.'+(s.mana<role[4]?' Not enough mana.':''),s.mana<role[4]):''
- const taunt=party&&s.role==='Warrior'?combatSlot('Taunt',4,'Taunt',10,'Draw the next boss strike, reducing it by 30%. Deal 65% attack damage.',s.mana<10):''
+ const desc={Archer:synergy()>=6?'Rain five arrows down':'Rain three arrows down',Mage:'Call down a falling star',Warrior:'Slam the enemy with your shield'}
+ const cost=spellCost(s.role,synergy())
+ const special=s.role==='Priest'?combatSlot('Priest',3,'Heal',cost,'Restore '+(synergy()>=2?33:30)+'% HP to yourself or a living ally.',s.mana<cost||!(party?party.members.some(hurt):s.hp<maxHP())):role?combatSlot(s.role,3,role[3],cost,desc[s.role]+' for '+(s.role==='Archer'&&synergy()>=6?240:Math.round(role[5]*100))+'% of normal damage.'+(s.mana<cost?' Not enough mana.':''),s.mana<cost):''
+ const taunt=party&&s.role==='Warrior'?combatSlot('Taunt',4,'Taunt',10,'Draw the next boss strike, reducing it by 30%. Deal '+(synergy()>=6?130:65)+'% attack damage.',s.mana<10):''
  const wait=braceWait(f)
  const brace=combatSlot('Brace',1,wait&&!f.guard?'Brace · '+wait:'Brace',0,(f.boss?'Halve the next hit and double your attack. Once per three boss attacks.':'Block this turn and double your next attack.')+(f.guard?' Already braced.':wait?' Ready in '+wait+' boss '+(wait===1?'attack.':'attacks.'):''),!!f.guard||wait>0)
  const supplies=Object.entries(restores).filter(([k])=>s[k]>0).map(([k,n])=>{
@@ -1707,7 +1815,7 @@ function enterPortal(id){
 let party=null
 const partySize=5,waitMs=120000,moveMs=10000
 function ownMember(id){
- return {id,role:s.role||'Adventurer',level:lvl(s.combat),max:maxHP(),hp:s.hp,mp:s.mana,def:armor(),power:attackPower({boss:true}),weapon:s.weapon||'punch',ready:false}
+ return {id,role:s.role||'Adventurer',level:lvl(s.combat),max:maxHP(),hp:s.hp,mp:s.mana,def:armor(),power:attackPower({boss:true}),bonus:synergy(),weapon:weaponMotion()||'punch',ready:false}
 }
 function memberName(m){
  return m.id===party.self?'You':m.id==='tank'?'Bram':m.id==='caster'?'Lyra':'Player '+(party.members.indexOf(m)+1)
@@ -1730,7 +1838,7 @@ function lobbyView(){
  const slots=Array.from({length:partySize},(_,i)=>{
   const m=p.members[i]
   if(!m)return '<div class="seat emptySeat">◆ &nbsp; Open seat</div>'
-  const role=m.role==='Warrior'?'Tank':'Damage'
+  const role=partyRole(m)
   return '<div class="seat">'+art(paths[m.role]?.[0]||20)+'<div><strong>'+memberName(m)+' · '+m.role+'</strong><em>Lv '+m.level+' · '+role+(m.bot?' · Bot':'')+'</em></div><b>'+(m.ready?'Ready':'Waiting')+'</b></div>'
  }).join('')
  const net=p.code?'<strong class="invite">Party code · '+p.code+'</strong>':p.connecting?'Connecting…':p.self==='host'&&!p.peer?'<details class="share"><summary>Invite or join friends</summary><em>Use the same boss. Direct WebRTC shares network addresses and combat stats with party members. PeerJS connects the group. Only play with people you trust.</em>'+btn('Host online','connectParty()','')+'<input id="inviteCode" maxlength="8" placeholder="Code" aria-label="Party code" autocapitalize="characters">'+btn('Join','connectParty(true)','')+'</details>':''
@@ -1784,13 +1892,50 @@ function partyHit(m,p){
 function partyPower(m,a,p){
  const gap=Math.max(0,p.boss.level-m.level),resistance=1+.045*gap+.003*gap*gap
  const crit=m.role==='Archer'&&m.shots%3===2
- const mult=a===3?paths[m.role][5]:a===4?.65:1
+ const mult=a===4?(m.bonus>=6?1.3:.65):spellMultiplier(m.role,m.bonus,m.shots,a)
  return Math.max(1,Math.round(m.power*mult*(crit?2:1)*(m.guard?2:1)/resistance))
+}
+function spellCost(role,n){
+ return (paths[role]?.[4]||0)*(n>=4&&['Mage','Priest'].includes(role)?.8:1)
+}
+function spellMultiplier(role,n,shots,a){
+ const third=shots%3===2
+ let mult=a===3?paths[role][5]:1
+ if(role==='Archer'){
+  if(n>=6&&a===3)mult=2.4
+  if(n>=4&&third)mult+=.15
+ }
+ if(role==='Mage'&&n>=6&&third)mult+=1
+ return mult
+}
+function partyRole(m){return m.role==='Priest'?'Healer':m.role==='Warrior'?'Tank':'Damage'}
+function hurt(m){return !!m&&m.hp>0&&m.hp<m.max}
+function healAmount(max,n){return Math.ceil(max*(n>=2?.33:.30))}
+function healChoices(p){
+ return '<div id="healChoices"><section><strong>Heal · Choose an ally</strong>'+p.members.map((x,i)=>
+  '<button onclick="submitParty('+(10+i)+')" '+(hurt(x)?'':'disabled')+'><canvas width="112" height="112" class="healFace" data-member="'+i+'"></canvas><span>'+memberName(x)+' · '+x.role+'<small>'+partyRole(x)+' · '+x.hp+' / '+x.max+' HP</small>'+bar(x.hp,x.max)+'</span><b>'+(hurt(x)?'+'+Math.min(x.max-x.hp,healAmount(x.max,synergy())):x.hp?'Full':'Down')+'</b></button>'
+ ).join('')+'<button onclick="this.closest(\'#healChoices\').remove()">Cancel</button></section></div>'
+}
+function priestHeal(){
+ const f=s.foe,n=synergy(),cost=spellCost('Priest',n)
+ if(!f||f.training||s.mana<cost||s.hp<=0||$('arena')?.dataset.motion)return
+ if(party){
+  const p=party
+  if(p.phase!=='turn'||p.members[p.index]?.id!==p.self||!p.members.some(hurt)||document.querySelector('#healChoices'))return
+  $('content').insertAdjacentHTML('beforeend',healChoices(p))
+  return
+ }
+ const gain=Math.min(maxHP()-s.hp,healAmount(maxHP(),n))
+ if(gain<=0)return
+ s.hp+=gain;s.mana-=cost-(n>=6?10:0)
+ progress('spell');sound('heal');draw();battle('Heal · +'+gain+' HP')
+ $('heroStats')?.animate?.([{filter:'drop-shadow(0 0 16px #64ff95)'},{filter:'none'}],750)
 }
 function legalPartyMove(m,a,p){
  if(!m||m.hp<=0)return false
+ if(Number.isInteger(a)&&a>=10)return m.role==='Priest'&&m.mp>=spellCost(m.role,m.bonus)&&hurt(p.members[a-10])
  if(typeof a==='string')return Object.hasOwn(restores,a)&&(a==='ether'?m.mp<100:m.hp<m.max)
- return a===0||a===1&&p.turn>=m.braceAt||a===3&&!!paths[m.role]&&m.mp>=paths[m.role][4]||a===4&&m.role==='Warrior'&&m.mp>=10
+ return a===0||a===1&&p.turn>=m.braceAt||a===3&&m.role!=='Priest'&&!!paths[m.role]&&m.mp>=spellCost(m.role,m.bonus)||a===4&&m.role==='Warrior'&&m.mp>=10
 }
 function submitParty(a){
  const p=party,m=p?.members[p.index]
@@ -1816,11 +1961,21 @@ function resolveParty(p,a){
   target=p.members.indexOf(partyTarget(p))
   special=bossMove(f)
   losses=p.members.map(x=>x.hp>0?Math.min(x.hp,partyHit(x,p)):0)
+  power=Math.min(f.hp,p.members.reduce((sum,x,i)=>sum+(x.role==='Warrior'&&x.bonus>=4?Math.floor(losses[i]*.1):0),0))
   p.members.forEach((x,i)=>{x.hp-=losses[i];x.guard=false})
   p.note=(special||'Boss strike')+' · '+memberName(p.members[target])+' −'+losses[target]
   motion='counter';delay=special?1780:1190
   if(special&&f.icon===9)for(const {at} of bossHits(f))sound('rake',(at-55)/1000)
   else sound(special?f.icon===8?'inferno':'flamebolt':'counter',.55)
+ }else if(Number.isInteger(a)&&a>=10){
+  target=a-10
+  const ally=p.members[target],gain=Math.min(ally.max-ally.hp,healAmount(ally.max,m.bonus))
+  m.mp-=spellCost('Priest',m.bonus)
+  ally.hp+=gain
+  if(m.bonus>=6)ally.mp=Math.min(100,ally.mp+10)
+  motion='heal';p.note=memberName(m)+' healed '+memberName(ally)+' · +'+gain+' HP'
+  if(m.id===p.self)progress('spell')
+  sound('heal')
  }else if(typeof a==='string'){
   if(m.id===p.self)s[a]--
   if(a==='ether')m.mp=Math.min(100,m.mp+restores[a])
@@ -1829,7 +1984,7 @@ function resolveParty(p,a){
  }else{
   if(a===1){m.guard=true;m.braceAt=p.turn+3;if(m.id===p.self)progress('spell')}
   if(a===4){p.taunt=m.id;m.mp-=10}
-  if(a===3)m.mp-=paths[m.role][4]
+  if(a===3)m.mp-=spellCost(m.role,m.bonus)
   if(a===0)m.mp=Math.min(100,m.mp+(m.role==='Mage'?15:5))
   motion=a===1?'brace':a===3&&m.role==='Archer'?'volley':a===4?'taunt':m.weapon
   if(motion==='volley')delay=1500
@@ -1848,7 +2003,7 @@ function resolveParty(p,a){
  if(p.event.down){delay+=600;sound('fall',.52)}
  p.until=Date.now()+delay
  partyView()
- if(power){
+ if(power&&!boss){
   const before={...f,shots:m.shots-1},event=p.event
   setTimeout(()=>{
    if(party!==p||p.event!==event||p.phase!=='acting')return
@@ -1899,6 +2054,7 @@ function partyView(){
   if(p.event){
    const e=p.event
    arena.dataset.motion=e.motion;arena.dataset.at=performance.now()
+   if(e.motion==='volley'&&m?.bonus>=6)arena.dataset.five='1'
    if(e.special)arena.dataset.special=e.special
    if(!m)arena.dataset.reply='1'
    if(e.down)arena.dataset.down='1'
@@ -1932,9 +2088,10 @@ function syncLobby(p){
  lobbyView()
 }
 function safeMember(x,id,bot=false){
- if(!x||!['Adventurer','Archer','Mage','Warrior'].includes(x.role)||!['sword','bow','staff','punch'].includes(x.weapon))return null
+ if(!x||!['Adventurer','Archer','Mage','Warrior','Priest'].includes(x.role)||!['sword','bow','staff','punch'].includes(x.weapon))return null
  const m={id,role:x.role,weapon:x.weapon,bot,ready:x.ready===true}
- for(const [key,min,max] of [['level',1,100],['max',1,1200],['hp',1,1200],['mp',0,100],['power',1,800],['def',0,40]]){
+ m.bonus=Number.isInteger(x.bonus)&&x.bonus>=0&&x.bonus<=7?x.bonus:0
+ for(const [key,min,max] of [['level',1,100],['max',1,1200],['hp',1,1200],['mp',0,100],['power',1,800],['def',0,65]]){
   if(!Number.isInteger(x[key])||x[key]<min||x[key]>max)return null
   m[key]=x[key]
  }
@@ -2171,7 +2328,7 @@ function walk(m){
  }
  draw();refreshGuide()
 }
-const attackPower=f=>12+(s.weapon?3:0)+level()*2+lvl(s.combat)+combatBonus()+(f.boss?lvl(s.bossing):0)
+const attackPower=f=>Math.round((12+(regalia[s.weapon]?.stat||(s.weapon?3:0))+level()*2+lvl(s.combat)+combatBonus()+(f.boss?lvl(s.bossing):0))*(synergy()>=2?(s.role==='Mage'?1.15:s.role==='Archer'?1.1:1):1))
 let duelId=0
 const empoweredShot=f=>s.role==='Archer'&&(f.shots||0)%3===2
 // Use trained Combat so gathering XP and gear cannot erase a boss level gap.
@@ -2180,7 +2337,7 @@ const braceWait=f=>f.boss?Math.max(0,(f.braceAt||0)-f.turn):0
 function damageFor(f,action){
  const gap=bossGap(f),resistance=1+.045*gap+.003*gap*gap
  const crit=empoweredShot(f)
- return Math.min(f.hp,Math.max(1,Math.round(attackPower(f)*(f.guard?2:1)*(action===3?paths[s.role][5]:1)*(crit?2:1)/resistance)))
+ return Math.min(f.hp,Math.max(1,Math.round(attackPower(f)*(f.guard?2:1)*spellMultiplier(s.role,synergy(),f.shots||0,action)*(crit?2:1)/resistance)))
 }
 function enemyMeter(f){
  const width=100*f.hp/f.max+'%'
@@ -2204,22 +2361,24 @@ function bossHits(f){
  return times.map((at,i)=>({at,damage:Math.floor(total/times.length)+(i<total%times.length?1:0)}))
 }
 function playMove(action){
+ if(action===3&&s.role==='Priest')return priestHeal()
  if(party)return submitParty(action)
  const f=s.foe,view=$('arena')||$('enemyHP')
  if(!f||!view||view.dataset.motion)return
  if(action===2)return fight(action)
  if(action===1&&(f.guard||braceWait(f)))return
- if(action===3&&(!s.role||s.mana<paths[s.role][4]))return
+ if(action===3&&(!s.role||s.mana<spellCost(s.role,synergy())))return
  const reduced=!window.realm.model||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
  const power=action===1?0:damageFor(f,action)
  const reply=action!==1&&f.hp>power,down=action!==1&&!reply
- view.dataset.motion=action===1?'brace':action===0?(s.weapon||'punch'):s.role==='Mage'||s.role==='Archer'?'cast':'strike'
+ view.dataset.motion=action===1?'brace':action===0?(weaponMotion()||'punch'):s.role==='Mage'||s.role==='Archer'?'cast':'strike'
  if(view.dataset.motion==='punch')view.dataset.hand=(f.shots||0)%2?'1':'-1'
  const volley=action===3&&s.role==='Archer'&&!reduced
  const delay=volley?820:0
  if(volley)view.dataset.motion='volley'
+ if(volley&&synergy()>=6)view.dataset.five='1'
  if(power&&empoweredShot(f))view.dataset.empowered='1'
- const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:s.weapon||'strike'
+ const cue=action===1?'brace':action===3?({Archer:'bow',Mage:'staff',Warrior:'brace'})[s.role]:weaponMotion()||'strike'
  sound(cue,volley?.285:view.dataset.motion==='punch'&&!reduced?.215:0)
  if(volley){
   sound('strike',.84)
@@ -2322,6 +2481,7 @@ function victory(f){
  if(f.boss){
   progress('boss');s.wins[f.id]=cycle()
   loot.push(['gems',2],['ores',3])
+  if(catalysts[f.icon-8])loot.push([catalysts[f.icon-8],1])
  }
  for(const [k,n] of loot)giveItem(k,n)
  if(f.training)s.lesson='fish'
@@ -2336,6 +2496,7 @@ function victory(f){
 }
 
 function fight(action,rolled){
+ if(action===3&&s.role==='Priest')return priestHeal()
  if(party)return submitParty(action)
  const f=s.foe
  if(!f)return
@@ -2350,8 +2511,8 @@ function fight(action,rolled){
  if(action===2)return recover('potions',true)
  if(action!==0&&action!==3)return
  const special=action===3,role=paths[s.role]
- if(special&&(!role||s.mana<role[4]))return
- if(special)s.mana-=role[4]
+ if(special&&(!role||s.mana<spellCost(s.role,synergy())))return
+ if(special)s.mana-=spellCost(s.role,synergy())
  else s.mana=Math.min(100,s.mana+(s.role==='Mage'?15:5))
  progress('duel')
  const damageOut=rolled??damageFor(f,action)
@@ -2359,12 +2520,14 @@ function fight(action,rolled){
  f.hp-=damageOut
  if(f.hp<=0)return victory(f)
  const damage=incomingDamage(f),enemyAction=bossMove(f)
+ if(s.role==='Warrior'&&synergy()>=4)f.hp-=Math.floor(damage*.1)
  f.guard=false;f.turn++
  s.hp-=damage
  if(s.hp<=0){
   sound('defeat');s.hp=Math.ceil(maxHP()/2);s.foe=null;delayEnemy(!!(campingHere()&&camp.lure));draw()
   return show('You withdrew','<p>You recover at half health. Your items are safe.</p>',btn('Continue','hide()'))
  }
+ if(f.hp<=0)return victory(f)
  draw();battle(enemyAction?enemyAction+' · Took '+damage+' damage':'Dealt '+damageOut+' · Took '+damage+' damage')
 }
 
@@ -2629,8 +2792,9 @@ function rollLoot(id){
  draw();return loot
 }
 const lootNotes={
+ scaleShard:'Forge Dragonscale, Elder Dragonhide, Dragonfire or Dawnscale gear.',moonFang:'A crafting relic from the Werewolf.',hellHeart:'A crafting relic from the Demon.',crozier:'Priest only · +3 attack.',
  fish:'Cook at a campfire to make Cooked River Trout. Each cooked fish restores 20 HP.',
- ...Object.fromEntries(goblinHats.map(k=>[k,hatClass[k]+' only. +5 Combat while equipped. Replaces your current headgear.'])),
+ ...Object.fromEntries(classHats.map(k=>[k,hatClass[k]+' only. +5 Combat while equipped. Replaces your current headgear.'])),
  gold:'Spend gold at the General Store on armor and healing draughts.',
  bones:'Animal bones collected after battle. Sell them at the General Store for gold.',
  pelts:'Thick wolf hide. Craft one pelt into a bandage, or combine two pelts with six iron ore to make Warden plate.',
