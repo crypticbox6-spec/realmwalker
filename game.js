@@ -105,7 +105,8 @@ const effects=(()=>{
  const buffers=new Map(),playing=new Set()
  try{muted=localStorage.getItem(pref)==='1'}catch{}
  const soundButton=$('mapSound')
- let themeBuffer=null,loadingTheme=null,music=null,wantsMusic=false
+ const themes={boss:{file:'crown-of-cinders.mp3',seconds:128*60/144},inn:{file:'stag-and-sparrow.mp3',seconds:40}}
+ let music=null,wantsMusic=''
  const themeLevel=.32
  function fadeTheme(immediate=false){
   if(!music)return
@@ -119,19 +120,20 @@ const effects=(()=>{
  }
  function cueTheme(){
   if(!ctx||!wantsMusic||music||muted||document.hidden||ctx.state==='closed')return
-  if(!themeBuffer){
-   if(loadingTheme||typeof fetch!=='function')return
-   loadingTheme=fetch('crown-of-cinders.mp3').then(r=>{
+  const theme=themes[wantsMusic]
+  if(!theme.buffer){
+   if(theme.loading||typeof fetch!=='function')return
+   theme.loading=fetch(theme.file).then(r=>{
     if(!r.ok)throw Error('Theme unavailable')
     return r.arrayBuffer()
    }).then(data=>ctx.decodeAudioData(data)).then(buffer=>{
-    themeBuffer=buffer;cueTheme()
-   }).catch(()=>{}).finally(()=>{loadingTheme=null})
+    theme.buffer=buffer;cueTheme()
+   }).catch(()=>{}).finally(()=>{theme.loading=null})
    return
   }
   const source=ctx.createBufferSource(),level=ctx.createGain()
-  source.buffer=themeBuffer;source.loop=true
-  source.loopEnd=Math.min(themeBuffer.duration,128*60/144)
+  source.buffer=theme.buffer;source.loop=true
+  source.loopEnd=Math.min(theme.buffer.duration,theme.seconds)
   level.gain.setValueAtTime(0,ctx.currentTime)
   level.gain.linearRampToValueAtTime(themeLevel,ctx.currentTime+.32)
   source.connect(level);level.connect(ctx.destination)
@@ -139,10 +141,11 @@ const effects=(()=>{
   music={source,level}
   source.start()
  }
- function bossMusic(on){
-  wantsMusic=on
-  if(!on)fadeTheme()
-  else cueTheme()
+ function bossMusic(on){setTheme(on?'boss':'')}
+ function setTheme(key){
+  if(wantsMusic!==key)fadeTheme()
+  wantsMusic=key
+  cueTheme()
  }
  function sync(){
   if(soundButton){
@@ -203,7 +206,7 @@ const effects=(()=>{
   soundButton?.addEventListener('click',toggle)
  }
  sync()
- return {play,stop,bossMusic}
+ return {play,stop,bossMusic,innMusic:()=>setTheme('inn')}
 })()
 const sound=effects.play
 
@@ -496,8 +499,9 @@ function menuBack(){
   updateInn()
  }
 }
-function hide(){effects.bossMusic(false);clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
+function hide(){closeInnTrade();effects.bossMusic(false);clearTrail();visit=null;$('sheet').classList.remove('innScene','siege');if($('sheet').classList.contains?.('duel'))effects.stop();harvest=null;dismissRecovery();draft=null;$('sheet').close();page='';if(photoURL){URL.revokeObjectURL(photoURL);photoURL=''}if(s.lesson)resumeLesson()}
 function show(title,body,actions='',tag='Realmwalker'){
+ closeInnTrade()
  effects.bossMusic(false)
  harvest=null;dismissRecovery()
  if(title!=='Customize')draft=null
@@ -902,10 +906,14 @@ function wearWeapon(k){
  draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
 }
 
+function closeInnTrade(){
+ if($('innTrade').open)$('innTrade').close()
+}
 function panel(id,msg=''){
- if(['shop','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
+ const trading=['shop','market','guild'].includes(id)&&inInn(visit)&&!s.lesson
+ if(!trading&&['shop','market','guild'].includes(id))enterMenu('shopTabs',()=>panel(id))
  if(id==='gps'||id==='bag')enterMenu(id,()=>panel(id))
- page=id
+ if(!trading)page=id
  if(id==='shop'&&['shop','supplies'].includes(s.lesson))return lessonOutfitter()
  if(id==='equipment')return equipmentView()
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
@@ -941,7 +949,17 @@ function panel(id,msg=''){
    body='<p>Join one guild at a time. Earn 25% more XP in its specialty. Switch freely.</p>'
    for(const [k,i,n] of skills)body+=row(i,guilds[k],n,btn(s.guild===k?'Joined':'Join',"join('"+k+"')",'buy',s.guild===k))
   }
-  show(id==='shop'?'Shop':id==='market'?'Marketplace':'Guild hall',tabs+notice(msg)+body,'',gold(s.gold)+' • Level '+level())
+  const title=id==='shop'?'Shop':id==='market'?'Marketplace':'Guild hall'
+  const tag=gold(s.gold)+' • Level '+level()
+  if(trading){
+   const dlg=$('innTrade'),list=$('tradeList'),scroll=msg?list.scrollTop:0
+   $('tradeGold').textContent=tag
+   list.innerHTML=tabs+notice(msg)+body
+   if(!dlg.open)dlg.showModal()
+   list.scrollTop=scroll
+   return
+  }
+  show(title,tabs+notice(msg)+body,'',tag)
  }
 }
 const prices={sword:25,staff:25,bow:25,helm:45,armor:100,potions:12}
@@ -1896,6 +1914,8 @@ function updateInn(){
  const seated=!!v.view.dataset.seated
  $('resting').textContent=!seated?'Sit to recover · 10% per minute':!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':'Recovering · 10% per minute'
  const wait=cooldown(v.site.id),near=inReach(v.site)&&!bossFor(v.site.id)
+ if(wait&&!v.view.dataset.opened)v.view.dataset.empty='1'
+ else delete v.view.dataset.empty
  if(!wait&&v.phase==='seated'&&v.view.dataset.opened){delete v.view.dataset.opened;$('drops').innerHTML=''}
  const action=$('innAction')
  action.hidden=v.phase==='entering'||v.phase==='opening'||(v.phase==='seated'&&!!wait)
@@ -1930,6 +1950,7 @@ function tapTavern(){
  if(v.phase==='seated')return openInnChest(v)
  if(v.phase!=='door')return
  v.phase='entering'
+ effects.innMusic()
  const data=v.view.dataset
  if(!v.short)data.at=String(performance.now())
  if(v.short)sound('knock')
