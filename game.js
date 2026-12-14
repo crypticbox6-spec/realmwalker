@@ -389,8 +389,8 @@ function show(title,body,actions='',tag='Realmwalker'){
 const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
  cooked:[12,'Cooked trout',0],
- woodHelm:[33,'Wooden helm',0],wizardHat:[34,'Wizard hat',0],leatherHelm:[35,'Leather helm',0],rawFish:[12,'Raw fish',8],
- sword:[20,'Sword',0],staff:[22,'Staff',0],bow:[21,'Bow',0],
+ woodHelm:[33,'Wooden helm',20],wizardHat:[34,'Wizard hat',20],leatherHelm:[35,'Leather helm',20],rawFish:[12,'Raw fish',8],
+ sword:[20,'Sword',12],staff:[22,'Staff',12],bow:[21,'Bow',12],
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
  potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
  bigLogs:[13,'Big Logs',0],helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
@@ -586,8 +586,12 @@ function panel(id,msg=''){
    body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold))
   }
   if(id==='market'){
-   body='<p>Sell supplies to the traveling merchant.</p>'
-   for(const [k,[i,n,c]] of Object.entries(items))if(c)body+=row(i,n+' × '+s[k],gold(c)+' each',btn('Sell all',"sell('"+k+"')",'buy',!s[k]))
+   body='<p>Sell supplies and spare gear. Equipped items stay with you.</p>'
+   for(const [k,[i,n,c]] of Object.entries(items)){
+    if(!c||(!s[k]&&(hatClass[k]||starters[k])))continue
+    const count=sellable(k),kept=count<s[k]
+    body+=row(i,n+' × '+s[k],(hatClass[k]?hatClass[k]+' only · ':'')+gold(c)+' each'+(kept?' · 1 equipped':''),btn(kept?(count?'Sell '+count:'Equipped'):'Sell all',"sell('"+k+"')",'buy',!count))
+   }
   }
   if(id==='guild'){
    body='<p>Join one guild at a time. Earn 25% more XP in its specialty. Switch freely.</p>'
@@ -612,17 +616,30 @@ function buy(k){
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
  sound('coin');s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
 }
-function sell(k){
- const total=s[k]*items[k][2]
+function sellable(k){
+ return Math.max(0,s[k]-Number(s.head===k||s.weapon===k))
+}
+function sell(k,one=false){
+ if(s.lesson||!items[k]?.[2])return
+ const count=Math.min(sellable(k),one?1:Infinity),total=count*items[k][2]
  if(!total)return
- sound('coin');s.gold+=total;s[k]=0;draw();panel('market','Received '+gold(total)+'.')
+ sound('coin');s.gold+=total;s[k]-=count;draw()
+ panel(one?'bag':'market','Sold '+items[k][1]+' × '+count+' for '+gold(total)+'.')
+}
+function sellGear(k){
+ return !s.lesson&&sellable(k)?btn('Sell one · '+gold(items[k][2]),"sell('"+k+"',true)",'buy'):''
 }
 function gear(slot,k){
  const [i,n]=items[k]
  return row(i,slot==='head'?'Head':'Chest',s[slot]?n:'Empty slot',btn(s[slot]?'Remove':s[k]?'Equip':'Shop',s[k]?"equip('"+k+"')":"panel('shop')",'buy'))
 }
-const goblinHats=['woodHelm','wizardHat','leatherHelm']
-const combatBonus=()=>goblinHats.includes(s.head)?5:0
+const hatClass={woodHelm:'Warrior',wizardHat:'Mage',leatherHelm:'Archer'}
+const goblinHats=Object.keys(hatClass)
+function checkHeadgear(){
+ if(goblinHats.includes(s.head)&&(!s[s.head]||hatClass[s.head]!==s.role))s.head=0
+}
+checkHeadgear()
+const combatBonus=()=>goblinHats.includes(s.head)&&s[s.head]>0&&hatClass[s.head]===s.role?5:0
 const combatLabel=()=>lvl(s.combat)+(combatBonus()?' +5':'')
 function goblinLoot(random=Math.random){
  const loot=[['gold',1+Math.floor(random()*10)],['bones',1]]
@@ -635,13 +652,16 @@ function headSlots(){
  if(!choices.length)return gear('head','helm')
  return choices.map(k=>{
   const on=s.head===(k==='helm'?1:k)
-  return row(items[k][0],items[k][1],(on?'Equipped':'Head')+' · '+(k==='helm'?'+2 defense':'+5 Combat'),btn(on?'Remove':'Equip',"equip('"+k+"')",'buy'))
+  const locked=k!=='helm'&&hatClass[k]!==s.role
+  const detail=k==='helm'?'+2 defense':hatClass[k]+' only · +5 Combat'
+  return row(items[k][0],items[k][1],(on?'Equipped · ':'')+detail,locked?btn('View',"item('"+k+"')",'buy'):btn(on?'Remove':'Equip',"equip('"+k+"')",'buy'))
  }).join('')
 }
 function equip(k){
  if(!s[k])return
  if(k==='armor')s.body=s.body?0:1
  else if(k==='helm'||goblinHats.includes(k)){
+  if(k!=='helm'&&hatClass[k]!==s.role)return
   const id=k==='helm'?1:k
   s.head=s.head===id?0:id
  }else return
@@ -649,9 +669,12 @@ function equip(k){
 }
 
 function item(k){
- if(goblinHats.includes(k))return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>'+lootNotes[k]+'</p>',btn(s.head===k?'Remove':'Equip',"equip('"+k+"')")+btn('Back',"panel('bag')",''))
+ if(goblinHats.includes(k)){
+  const wear=hatClass[k]===s.role?btn(s.head===k?'Remove':'Equip',"equip('"+k+"')"):''
+  return show(items[k][1],art(items[k][0],'large')+'<p>Owned × '+s[k]+'<br>'+lootNotes[k]+'</p>',wear+sellGear(k)+btn('Back',"panel('bag')",''))
+ }
 
- if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+btn('Back',"panel('bag')",''))
+ if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=k==='helm'||k==='armor'
  show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
@@ -837,7 +860,7 @@ function chooseRole(role){
  if(!Object.prototype.hasOwnProperty.call(paths,role)||s.role===role||(!s.role&&!classQuest()))return
  const first=!s.role
  if(!first){s.pastCombat+=s.combat;s.combat=0}
- sound('victory');s.role=role
+ sound('victory');s.role=role;checkHeadgear()
  const reward=first&&grantClassWeapon()
  if(s.lesson==='class')s.lesson='weapon'
  if(s.foe){s.foe.guard=false;s.foe.shots=0}
@@ -1480,7 +1503,7 @@ function rollLoot(id){
 }
 const lootNotes={
  rawFish:'An uncommon Goblin drop. Sell it at the marketplace for gold.',
- ...Object.fromEntries(goblinHats.map(k=>[k,'+5 Combat while equipped. All classes can wear this. Replaces your current headgear.'])),
+ ...Object.fromEntries(goblinHats.map(k=>[k,hatClass[k]+' only. +5 Combat while equipped. Replaces your current headgear.'])),
  gold:'Spend gold at the Outfitter on armor and healing draughts.',
  bones:'Animal bones collected after battle. Sell them at the marketplace for gold.',
  pelts:'Thick wolf hide. Craft one pelt into a bandage, or combine two pelts with six iron ore to make Warden plate.',
