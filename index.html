@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="73"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="75"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -833,6 +833,47 @@ footer nav .art{max-width:84%}
 #innTrade .tradeBar{display:flex;align-items:center;justify-content:space-between;padding:6px 9px;border-bottom:1px solid #ffffff26}
 #innTrade .tradeBar button{min-width:44px;height:44px;padding:0;margin:0;border-radius:50%;font-size:22px}
 #tradeList{max-height:calc(var(--tall) - 84px);overflow-y:auto;overscroll-behavior:contain;padding:0 14px 16px}
+/* Merchant shelves and order slip */
+#content:has(.storefront)>h2{display:none}
+#sheetTag:has(.mint),#tradeGold:has(.mint){display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;font:600 17px Georgia,serif;letter-spacing:.2px;text-transform:none}
+.mint{display:inline-flex;align-items:center;justify-content:center;gap:5px;color:#ffdf92;font:700 14px/1.2 var(--ui);font-variant-numeric:tabular-nums;letter-spacing:0;text-shadow:0 1px 2px #351603}
+.mint i{display:grid;place-items:center;font:900 12px/1 Georgia;color:#8d490c;text-shadow:0 1px #fff0a0;background:linear-gradient(145deg,#fffdba,#e79423 72%);border-radius:50%;width:16px;height:16px;box-shadow:inset 0 0 0 1px #ffdf7d,inset 0 0 0 2px #b56e19,0 2px #81400f}
+.goldUnit{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#sheetTag .mint,#tradeGold .mint{background:#090f16ad;border:1px solid #b3975759;padding:6px 11px;border-radius:20px}
+dialog:has(.storefront) .tabs{margin:4px auto 9px}
+.storefront{font:500 13px/1.35 var(--ui);text-align:center}
+.receipt{font-size:12px;color:#abead9;margin:4px 0 8px}
+#stockGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;padding:4px;overflow:auto;overscroll-behavior:contain;max-height:clamp(145px,calc(var(--tall) - 325px),480px);scrollbar-width:thin;scrollbar-color:#b8955d88 transparent}
+#stockGrid .stockTile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;width:100%;min-width:0;margin:0;padding:5px 3px 3px;gap:4px;border:1px solid #91774e;border-radius:12px;background:radial-gradient(ellipse at 50% 60%,#714a2b,#281b19 74%);box-shadow:inset 0 0 0 2px #190f0c,inset 0 0 0 3px #d9aa632e,0 3px 6px #02071177}
+#stockGrid .stockTile[aria-pressed=true]{border-color:#ffe492;box-shadow:0 0 0 2px #efa83a,0 0 11px #fab8366b,inset 0 0 19px #ffb62759}
+.stockName{display:grid;place-items:center;font:700 clamp(11px,3.25vw,13px)/1.05 Georgia,serif;min-height:2.2em;color:#ffe9be;padding-inline:2px;text-wrap:balance}
+.stockTile .art{width:min(78%,clamp(48px,8.6dvh,74px));box-shadow:0 3px 10px #120902a8;border-radius:12px}
+.stockTile>b{position:absolute;right:5px;bottom:32px;background:#14120ff2;border:1px solid #c39859;border-radius:6px;padding:2px 5px;font:700 11px var(--ui);color:#fff3cb}
+.stockCost{width:100%;min-height:26px;display:grid;place-items:center;background:#120d0acc;border-top:1px solid #dfa15463;border-radius:3px 3px 9px 9px;color:#8bdfbf;font-size:12px}
+#checkout{border-top:1px solid #c9a25c88;margin:9px 0 0;padding-top:9px}
+.stockInfo,.stockOrder,.stockQty{display:flex;align-items:center;gap:8px}
+.stockInfo{text-align:left;gap:13px;padding:0 5px 9px}
+.stockInfo .art{width:clamp(42px,7dvh,62px);border-radius:12px;box-shadow:0 0 0 1px #b38a53,0 2px 7px #0007}
+.stockInfo strong{display:block;font:600 17px Georgia,serif;color:#ffe3aa;margin-bottom:3px}
+.stockInfo span{font-size:12px;color:#d0dedf}
+#checkout button{min-width:0;margin:0;padding:0 5px;min-height:44px}
+.stockQty{gap:3px}
+#checkout .stockQty button{width:clamp(32px,9vw,40px);background:#ffffff0c;box-shadow:none;border:1px solid #a0cac844;border-radius:10px;font-size:18px}
+#checkout .stockQty button:last-child{font-size:11px;padding:0}
+.stockQty strong{min-width:24px;max-width:56px;overflow-wrap:anywhere}
+#checkout .pay{flex:1;display:flex;gap:7px;align-items:center;justify-content:center;flex-wrap:wrap;font-size:15px}
+.pay .mint{color:#12312e;text-shadow:none}
+@media(max-height:520px) and (min-width:550px){
+ #sheet:not(.duel):has(.storefront),#innTrade:has(.storefront){width:min(750px,calc(var(--usable) - 20px))}
+ .storefront:has(#checkout){display:grid;grid-template-columns:1.15fr 1fr;align-items:center;gap:8px}
+ .storefront .receipt{grid-column:1/-1;margin:0}
+ #stockGrid{max-height:max(132px,calc(var(--tall) - 190px))}
+ #checkout{margin:0;border:0}
+ .stockOrder{flex-wrap:wrap;justify-content:center}
+ #checkout .pay{min-width:90px}
+}
+@media(max-width:355px){.stockOrder{flex-wrap:wrap;justify-content:center}#checkout .pay{min-width:105px}.stockInfo strong{font-size:15px}}
+
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -857,5 +898,5 @@ footer nav .art{max-width:84%}
 <div class="tradeBar"><button aria-label="Back to tavern" onclick="closeInnTrade()">←</button><small id="tradeGold"></small><button aria-label="Close shop" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=73"></script><script src="game.js?v=73"></script>
+<script src="map.js?v=75"></script><script src="game.js?v=75"></script>
 </html>

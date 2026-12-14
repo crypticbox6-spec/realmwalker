@@ -906,6 +906,52 @@ function wearWeapon(k){
  draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
 }
 
+let counter={mode:'',key:'',qty:1}
+const coin=n=>'<span class="mint"><i aria-hidden="true">✦</i>'+n.toLocaleString()+'<span class="goldUnit"> gold</span></span>'
+const shopPrice=k=>k==='cooked'?50:prices[k]
+const uniqueStock=k=>k!=='cooked'&&k!=='potions'
+function tradeLimit(k){
+ if(counter.mode==='market')return sellable(k)
+ const affordable=Math.floor(s.gold/shopPrice(k))
+ return uniqueStock(k)?Math.min(affordable,s[k]?0:1):affordable
+}
+function displayStock(mode,msg){
+ const selling=mode==='market'
+ const keys=selling?Object.keys(items).filter(k=>items[k][2]&&sellable(k)>0):['cooked','potions','helm','sword','staff','bow','armor']
+ if(counter.mode!==mode||!keys.includes(counter.key))counter={mode,key:keys[0],qty:1}
+ counter.qty=1
+ const tiles=keys.map(k=>{
+  const [icon,name,value]=items[k],owned=!selling&&uniqueStock(k)&&s[k]>0
+  const badge=selling?'×'+sellable(k):k==='cooked'?'×5':''
+  return `<button class="stockTile" data-stock="${k}" aria-pressed="${counter.key===k}" onclick="selectStock('${k}')"><span class="stockName">${name}</span>${art(icon)}${badge?'<b>'+badge+'</b>':''}<span class="stockCost">${owned?'Owned':coin(selling?value:shopPrice(k))}</span></button>`
+ }).join('')
+ const note=msg||(!selling&&!s.role&&s.welcome!=='claimed'?'Choose a class at Combat 5 for a free weapon.':'')
+ return '<section class="storefront">'+(note?'<div role="status" class="receipt">'+note+'</div>':'')+(keys.length?'<div id="stockGrid">'+tiles+'</div><div id="checkout">'+checkoutView()+'</div>':'<p>No spare items to sell. Equipped gear stays with you.</p>')+'</section>'
+}
+function checkoutView(){
+ const {mode,key:k}=counter,selling=mode==='market',limit=tradeLimit(k)
+ const [icon,name,value]=items[k],unit=selling?value:shopPrice(k)
+ const detail=selling?sellable(k)+' available · '+gold(value)+' each'+(worn(k)?' · Equipped copy kept':''):k==='cooked'?'Pack of 5 · Restores 20 HP per fish':k==='potions'?'Restores 45 HP':starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense · Head':'+4 defense · Chest'
+ const qty=counter.qty=Math.max(1,Math.min(limit,counter.qty))
+ const action=limit?(selling?'Sell':'Buy'):!selling&&uniqueStock(k)&&s[k]?'Owned':'Need '+gold(unit-s.gold)
+ const controls=selling||!uniqueStock(k)?`<div class="stockQty"><button aria-label="Decrease quantity" onclick="changeStock(-1)" ${qty<=1?'disabled':''}>−</button><strong>${qty}</strong><button aria-label="Increase quantity" onclick="changeStock(1)" ${qty>=limit?'disabled':''}>+</button><button onclick="changeStock(Infinity)" ${qty>=limit?'disabled':''}>Max</button></div>`:''
+ return `<div class="stockInfo">${art(icon)}<div><strong>${name}</strong><span>${detail}</span></div></div><div class="stockOrder">${controls}${btn(action+(limit?' '+coin(qty*unit):''),'tradeStock()','primary pay',!limit)}</div>`
+}
+function selectStock(k){
+ counter.key=k;counter.qty=1
+ document.querySelectorAll('[data-stock]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.stock===k)))
+ changeStock(0)
+}
+function changeStock(by){
+ counter.qty+=by
+ $('checkout').innerHTML=checkoutView()
+}
+function tradeStock(){
+ const {mode,key,qty}=counter
+ if(s.lesson||!Number.isSafeInteger(qty)||qty<1||qty>tradeLimit(key))return
+ if(mode==='market')sell(key,false,qty)
+ else buy(key,qty)
+}
 function closeInnTrade(){
  if($('innTrade').open)$('innTrade').close()
 }
@@ -931,35 +977,27 @@ function panel(id,msg=''){
  if(['shop','market','guild'].includes(id)){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
   let body=''
-  if(id==='shop'&&!s.role&&s.welcome!=='claimed')body='<em>At Combat 5, choose a class to receive its weapon for free.</em>'
-  if(id==='shop')body+=row(39,'Cooked River Trout × 5','Restores 20 HP each',btn('50 g',"buy('cooked')",'buy',s.gold<50))
-  if(id==='shop')for(const [k,cost] of Object.entries(prices)){
-   const [i,n]=items[k],owned=k!=='potions'&&s[k]
-   body+=row(i,n,starters[k]?starters[k]+' · +3 attack':k==='helm'?'+2 defense':k==='armor'?'+4 defense':'Restores 45 HP',btn(owned?'Owned':gold(cost),"buy('"+k+"')",'buy',owned||cost>s.gold))
-  }
-  if(id==='market'){
-   body='<p>Sell supplies and spare gear. Equipped items stay with you.</p>'
-   for(const [k,[i,n,c]] of Object.entries(items)){
-    if(!c||(!s[k]&&(hatClass[k]||starters[k]||i>=41)))continue
-    const count=sellable(k),kept=count<s[k]
-    body+=row(i,n+' × '+s[k],(hatClass[k]?hatClass[k]+' only · ':'')+gold(c)+' each'+(kept?' · 1 equipped':''),btn(kept?(count?'Sell '+count:'Equipped'):'Sell all',"sell('"+k+"')",'buy',!count))
-   }
-  }
+  if(id!=='guild')body=displayStock(id,msg)
   if(id==='guild'){
    body='<p>Join one guild at a time. Earn 25% more XP in its specialty. Switch freely.</p>'
    for(const [k,i,n] of skills)body+=row(i,guilds[k],n,btn(s.guild===k?'Joined':'Join',"join('"+k+"')",'buy',s.guild===k))
   }
   const title=id==='shop'?'Shop':id==='market'?'Marketplace':'Guild hall'
-  const tag=gold(s.gold)+' • Level '+level()
+  const tag=id==='guild'?gold(s.gold)+' • Level '+level():title+' '+coin(s.gold)
+  const priorScroll=msg?($('stockGrid')?.scrollTop||0):0
+  const stock=tabs+(id==='guild'?notice(msg):'')+body
   if(trading){
    const dlg=$('innTrade'),list=$('tradeList'),scroll=msg?list.scrollTop:0
-   $('tradeGold').textContent=tag
-   list.innerHTML=tabs+notice(msg)+body
+   $('tradeGold').innerHTML=tag
+   list.innerHTML=stock
    if(!dlg.open)dlg.showModal()
    list.scrollTop=scroll
+   if(priorScroll&&$('stockGrid'))$('stockGrid').scrollTop=priorScroll
    return
   }
-  show(title,tabs+notice(msg)+body,'',tag)
+  show(title,stock,'',tag)
+  if(id!=='guild')$('sheetTag').innerHTML=tag
+  if(priorScroll&&$('stockGrid'))$('stockGrid').scrollTop=priorScroll
  }
 }
 const prices={sword:25,staff:25,bow:25,helm:45,armor:100,potions:12}
@@ -967,7 +1005,8 @@ const guilds={cooking:'Hearth Keepers',camping:'Ember Keepers',combat:'Iron Vigi
 const skillXP=(k,x)=>Math.round(x*(s.guild===k?1.25:1))
 function gain(k,x){const xp=skillXP(k,x);s[k]+=xp;return xp}
 function join(k){s.guild=k;draw();panel('guild','Welcome to the '+guilds[k]+'.')}
-function buy(k){
+function buy(k,qty=1){
+ if(!Number.isSafeInteger(qty)||qty<1||(s.lesson||uniqueStock(k))&&qty!==1)return
  if(s.lesson){
   if(s.lesson!=='supplies'||k!==(s.lessonHatPaid?'cooked':lessonHat()))return
   if(!s.lessonHatPaid){
@@ -977,21 +1016,22 @@ function buy(k){
   }
  }
  if(k==='cooked'){
-  if(s.gold<50)return
-  sound('coin');s.gold-=50;s.cooked+=5
+  if(s.gold<50*qty)return
+  sound('coin');s.gold-=50*qty;s.cooked+=5*qty
   if(s.lesson)return lessonNext('complete')
-  draw();return panel('shop','Five Cooked River Trout added to your backpack.')
+  draw();return panel('shop',(5*qty)+' Cooked River Trout added to your backpack.')
  }
- if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
- sound('coin');s.gold-=prices[k];s[k]++
- draw();panel('shop',items[k][1]+' added to your backpack.')
+ if(!Object.hasOwn(prices,k)||prices[k]*qty>s.gold||k!=='potions'&&s[k])return
+ sound('coin');s.gold-=prices[k]*qty;s[k]+=qty
+ draw();panel('shop',items[k][1]+(qty>1?' × '+qty:'')+' added to your backpack.')
 }
 function sellable(k){
  return Math.max(0,s[k]-Number(worn(k)))
 }
-function sell(k,one=false){
+function sell(k,one=false,amount=Infinity){
+ if(amount!==Infinity&&(!Number.isSafeInteger(amount)||amount<1))return
  if(s.lesson||!items[k]?.[2])return
- const count=Math.min(sellable(k),one?1:Infinity),total=count*items[k][2]
+ const count=Math.min(sellable(k),one?1:amount),total=count*items[k][2]
  if(!total)return
  sound('coin');s.gold+=total;s[k]-=count;draw()
  panel(one?'bag':'market','Sold '+items[k][1]+' × '+count+' for '+gold(total)+'.')
