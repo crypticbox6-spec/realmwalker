@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="59"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="60"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -666,8 +666,11 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
 .waiting:not(.learning) #place{top:46%;max-width:80%}
 .loadout{display:grid;grid-template-columns:24% minmax(0,1fr) 24%;align-items:stretch;gap:3px;margin:0 auto 14px;max-width:490px;background:radial-gradient(ellipse,#2d515c99,transparent 70%)}
 .loadout>div:not(.wearModel){display:grid;grid-template-rows:repeat(4,1fr);gap:7px}
-.wearSlot{display:grid;align-content:center;justify-items:center;gap:3px;min-height:clamp(68px,10.4dvh,94px);border:1px solid #96bdc348;background:linear-gradient(#213947,#101e2b);border-radius:14px;box-shadow:inset 0 1px #ffffff10,0 2px 7px #050b122e;padding:5px 1px;color:#dcc5a1}
-.wearSlot svg,.wearSlot .art{height:clamp(29px,4.8dvh,43px);width:auto;aspect-ratio:1;margin:0;border:0;box-shadow:none;border-radius:9px}
+.wearSlot{display:grid;grid-template-columns:minmax(0,1fr);text-align:center;align-content:center;justify-items:center;gap:3px;min-height:clamp(68px,10.4dvh,94px);border:1px solid #96bdc348;background:linear-gradient(#213947,#101e2b);border-radius:14px;box-shadow:inset 0 1px #ffffff10,0 2px 7px #050b122e;padding:5px 1px;color:#dcc5a1}
+.art.kitArt{background-image:url(equipment.webp);background-size:400% 300%;background-repeat:no-repeat}
+.wearSlot .art{display:block;position:relative;isolation:isolate;overflow:hidden;justify-self:center;--gearSize:clamp(34px,min(12vw,5.4dvh),48px);width:var(--gearSize);height:var(--gearSize);margin:0;border:0;box-shadow:0 0 0 1px #efcf8952,0 2px 5px #0005;border-radius:10px}
+.kitArt.dyed:after{content:"";position:absolute;inset:0;background:var(--dye);mix-blend-mode:color;opacity:.75}
+.wearSlot.vacant .art{filter:grayscale(1);opacity:.46;box-shadow:none}
 .wearSlot span:not(.art){font:650 11px/1.1 var(--ui);color:#e3edef}
 .wearSlot strong{font:600 clamp(9px,2.65vw,11px)/1.12 var(--ui);color:var(--champagne);overflow-wrap:anywhere}
 .wearSlot.worn{border-color:#dabb7999;background:radial-gradient(ellipse at top,#61473170,#0d1925)}
@@ -747,5 +750,5 @@ dialog .tabs button:not(.active){background:transparent;box-shadow:none;border-c
  <div class="recoverTrack"><span id="recoverBase"></span><span id="recoverGreen"></span><b id="recoverCount"></b></div></div>
 </div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=59"></script><script src="game.js?v=59"></script>
+<script src="map.js?v=60"></script><script src="game.js?v=60"></script>
 </html>

@@ -188,7 +188,9 @@ window.wardenGear=()=>draft?{...draft,role:s.role,head:previewGear?s.head:0,body
 const armor=()=>(s.head===1?2:0)+s.body*4
 const gold=n=>n.toLocaleString()+' g'
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const art=(i,cls='')=>i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=33?'<span class="art headArt '+cls+'" style="background-position:'+(i-33)*50+'% 50%"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
+const kitCells={2:5,15:6,33:8,34:7,36:9,37:10,38:11}
+const gearArt=(cell,cls='',color='')=>'<span aria-hidden="true" class="art kitArt '+cls+(color?' dyed':'')+'" style="background-position:'+cell%4*100/3+'% '+Math.floor(cell/4)*50+'%;'+(color?'--dye:'+color:'')+'"></span>'
+const art=(i,cls='')=>kitCells[i]!==undefined?gearArt(kitCells[i],cls):i===35?'<span aria-hidden="true" class="art rangerHelm '+cls+'"></span>':i>=30?'<span class="art trophy '+cls+'" style="background-position:'+(i-30)*50+'% 50%"></span>':i===29?'<span class="art fireArt '+cls+'"></span>':i>=20?'<span class="art skillArt '+cls+'" style="background-position:'+(i-20)%3*50+'% '+Math.floor((i-20)/3)*50+'%"></span>':i>=16?'<span class="art loot '+cls+'" style="background-position:'+i%2*100+'% '+Math.floor((i-16)/2)*100+'%"></span>':`<span aria-hidden="true" class="art ${cls}" style="background-position:${i%4*100/3}% ${Math.floor(i/4)*100/3}%"></span>`
 const btn=(label,fn,cls='primary',off=false)=>`<button class="${cls}" onclick="${fn}" ${off?'disabled':''}>${label}</button>`
 const row=(icon,name,detail,action='')=>`<div class="row">${art(icon)}<div><strong>${name}</strong><em>${detail}</em></div>${action}</div>`
 const bar=(n,max)=>`<div class="meter"><b style="width:${Math.min(100,100*n/max)}%"></b></div>`
@@ -391,7 +393,7 @@ const notice=msg=>msg?'<p class="notice">'+msg+'</p>':''
 const items={
  cooked:[12,'Cooked trout',0],
  woodHelm:[33,'Wooden helm',20],wizardHat:[34,'Wizard hat',20],leatherHelm:[35,'Leather helm',20],rawFish:[12,'Raw fish',8],
- sword:[20,'Sword',12],staff:[22,'Staff',12],bow:[21,'Bow',12],
+ sword:[36,'Sword',12],staff:[37,'Staff',12],bow:[38,'Bow',12],
  bandages:[16,'Bandages',0],ether:[17,'Mana potion',0],ores:[18,'Iron ore',15],gems:[19,'Gems',40],
  potions:[14,'Healing draught',0],fish:[12,'River trout',8],logs:[13,'Oak logs',6],bones:[30,'Bones',3],meat:[32,'Wolf meat',7],pelts:[31,'Wolf pelts',12],
  bigLogs:[13,'Big Logs',0],helm:[15,'Warden helm',0],armor:[2,'Warden plate',0]
@@ -544,22 +546,13 @@ function grantClassWeapon(){
 function worn(k){
  return s.weapon===k||s.head===k||k==='helm'&&s.head===1||k==='armor'&&!!s.body
 }
-const outfitShapes={
- scarf:'M6 10Q20 16 34 10L36 19 28 24 31 34 23 32 19 25 7 21Z M7 16Q19 24 34 14',
- cape:'M14 5Q20 9 26 5L31 10 36 34Q28 31 21 36L5 33 10 10Z M16 12L12 31 M24 14L28 31',
- belt:'M4 14Q20 18 36 14V25Q20 29 4 25Z M14 14H26V27H14Z M20 20H27',
- trousers:'M10 5H30L33 34H23L20 18 17 34H7Z M10 10H30 M11 11L15 15 M29 11L25 15',
- boots:'M6 6H19L17 22 21 26 20 31H7L6 26 9 22Z M22 9H34L31 25 37 30 36 34H23L22 28 24 24Z M7 12H18 M23 15H33',
- head:'M6 29V18A14 14 0 0 1 34 18V29L25 34V20H15V34Z M20 5V16',
- chest:'M13 5Q20 14 27 5L36 11 32 19 28 17 30 34H10L12 17 8 19 4 11Z M20 11V31',
- weapon:'M9 27L26 6 35 4 34 13 14 30Z M6 22L19 35 M10 30L5 36'
-}
+const outfitCells={scarf:0,cape:1,belt:2,boots:3,trousers:4,chest:5,head:6,weapon:9}
 function equipmentView(){
  const colors=outfitDefaults(),lesson=s.lesson==='character'
  function slot(label,key,itemKey){
   const base=itemKey===undefined,empty=!base&&!itemKey
   const tint=s.look.colors?.[key],color=base?(validDye(tint)?tint:colors[key]):'none'
-  const image=base||empty?'<svg aria-hidden="true" viewBox="0 0 40 40"><path d="'+outfitShapes[key]+'" fill="'+color+'" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>':art(items[itemKey][0])
+  const image=base||empty?gearArt(outfitCells[key],'',base?color:''):art(items[itemKey][0])
   const title=base?label:empty?'Empty':items[itemKey][1]
   return '<div class="wearSlot '+(base?'cloth':empty?'vacant':'worn')+'" aria-label="'+label+' · '+title+'">'+image+'<span>'+label+'</span>'+(base?'':'<strong>'+title+'</strong>')+'</div>'
  }
