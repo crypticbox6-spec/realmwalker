@@ -1386,7 +1386,7 @@ function tapTavern(){
  updateInn()
  setTimeout(()=>{
   if(!inInn(v))return
-  v.phase='seated';data.seated='1'
+  v.phase='seated';data.seated=String(performance.now())
   sound('inn')
   updateInn()
   openInnChest(v)
