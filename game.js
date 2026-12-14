@@ -273,6 +273,7 @@ const lessons={
  quests:[4,'Quests','Turn in your first three quests for gold and Combat XP.'],
  weapon:[0,'Backpack','Find your new class weapon. Tap it, then choose Equip.'],
  character:[2,'Character','Open Character, then Equipment to see what you are wearing.'],
+ headgear:[0,'Backpack','Tap the Warden helm, then Equip to put it on.'],
  supplies:[3,'Shop','Spend your quest gold on a helm and five cooked trout.']
 }
 const trainingQuests=[
@@ -334,7 +335,7 @@ function resumeLesson(){
  if(!tip)return
  $('coach').hidden=false
  $('coachTitle').textContent=tip[1]
- $('coachText').textContent=tip[2]
+ $('coachText').textContent=stage==='supplies'&&s.helm?'Buy five cooked trout for 50 gold.':tip[2]
  document.querySelectorAll('footer nav button').forEach((b,i)=>{
   b.disabled=i!==tip[0];b.classList.toggle('guided',i===tip[0])
  })
@@ -357,8 +358,8 @@ function turnIn(i){
 }
 function lessonOutfitter(){
  const preview=s.lesson==='shop'
- const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!s.helm?'Buy the Warden helm for +2 defense. It will equip automatically.':'Buy five cooked trout for 50 gold. Each restores 20 HP.'
- const helm=row(15,'Warden helm','+2 defense',s.helm?'<span class="done">Equipped</span>':btn('45 g',"buy('helm')",'buy guideAction',preview))
+ const intro=preview?'The Outfitter sells equipment and food. Claim your quest rewards next to earn 100 gold.':!s.helm?'Buy the Warden helm for +2 defense. Equip it from your backpack.':'Buy five cooked trout for 50 gold. Each restores 20 HP.'
+ const helm=row(15,'Warden helm','+2 defense',s.helm?'<span class="done">Owned</span>':btn('45 g',"buy('helm')",'buy guideAction',preview))
  const food=row(12,'Cooked trout × 5','20 HP each',btn('50 g',"buy('cooked')",'buy guideAction',preview||!s.helm))
  show('Shop',notice(intro)+helm+food,preview?btn('Find your quests',"lessonNext('quests')"):'','Outfitter · '+gold(s.gold))
 }
@@ -538,12 +539,35 @@ function grantClassWeapon(){
  if(!k||s.welcome==='claimed')return ''
  s.welcome='claimed'
  s[k]=1
- if(!s.weapon&&!s.lesson)s.weapon=k
  return k
 }
-function weaponSlots(){
- return Object.keys(starters).filter(k=>s[k]).map(k=>row(items[k][0],items[k][1],starters[k]+' · +3 attack',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')",'buy'))).join('')+
- (!s.weapon?'<em>Unarmed · Find weapons at the Outfitter.</em>':'')
+function worn(k){
+ return s.weapon===k||s.head===k||k==='helm'&&s.head===1||k==='armor'&&!!s.body
+}
+const outfitShapes={
+ scarf:'M6 10Q20 16 34 10L36 19 28 24 31 34 23 32 19 25 7 21Z M7 16Q19 24 34 14',
+ cape:'M14 5Q20 9 26 5L31 10 36 34Q28 31 21 36L5 33 10 10Z M16 12L12 31 M24 14L28 31',
+ belt:'M4 14Q20 18 36 14V25Q20 29 4 25Z M14 14H26V27H14Z M20 20H27',
+ trousers:'M10 5H30L33 34H23L20 18 17 34H7Z M10 10H30 M11 11L15 15 M29 11L25 15',
+ boots:'M6 6H19L17 22 21 26 20 31H7L6 26 9 22Z M22 9H34L31 25 37 30 36 34H23L22 28 24 24Z M7 12H18 M23 15H33',
+ head:'M6 29V18A14 14 0 0 1 34 18V29L25 34V20H15V34Z M20 5V16',
+ chest:'M13 5Q20 14 27 5L36 11 32 19 28 17 30 34H10L12 17 8 19 4 11Z M20 11V31',
+ weapon:'M9 27L26 6 35 4 34 13 14 30Z M6 22L19 35 M10 30L5 36'
+}
+function equipmentView(){
+ const colors=outfitDefaults(),lesson=s.lesson==='character'
+ function slot(label,key,itemKey){
+  const base=itemKey===undefined,empty=!base&&!itemKey
+  const tint=s.look.colors?.[key],color=base?(validDye(tint)?tint:colors[key]):'none'
+  const image=base||empty?'<svg aria-hidden="true" viewBox="0 0 40 40"><path d="'+outfitShapes[key]+'" fill="'+color+'" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>':art(items[itemKey][0])
+  const title=base?label:empty?'Empty':items[itemKey][1]
+  return '<div class="wearSlot '+(base?'cloth':empty?'vacant':'worn')+'" aria-label="'+label+' · '+title+'">'+image+'<span>'+label+'</span>'+(base?'':'<strong>'+title+'</strong>')+'</div>'
+ }
+ const left=slot('Head','head',s.head===1?'helm':s.head)+slot('Scarf','scarf')+slot('Chest','chest',s.body?'armor':'')+slot('Weapon','weapon',s.weapon)
+ const right=slot('Cape','cape')+slot('Belt','belt')+slot('Pants','trousers')+slot('Boots','boots')
+ const rack='<div class="loadout"><div>'+left+'</div><div class="wearModel">'+model()+'</div><div>'+right+'</div></div>'
+ const next=lesson?btn('Find the shop',"lessonNext('supplies')"):btn('Backpack',"panel('bag')")+btn('Character','character()','')
+ show('Equipment',rack,next,(s.role||'Adventurer')+' · Defense +'+armor()+' · Combat '+combatLabel())
 }
 function wearWeapon(k){
  if(!starters[k]||!s[k])return
@@ -552,30 +576,25 @@ function wearWeapon(k){
   sound('equip');s.weapon=k;return lessonNext('character')
  }
  sound('equip');s.weapon=s.weapon===k?'':k
- draw();panel('equipment')
+ draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
 }
 
 function panel(id,msg=''){
  page=id
  if(id==='shop'&&['shop','supplies'].includes(s.lesson))return lessonOutfitter()
- if(id==='equipment'&&s.lesson==='character'){
-  const k=s.weapon
-  return show('Equipment',model()+row(items[k][0],items[k][1],starters[k]+' · +3 attack','<span class="done">Equipped</span>')+'<p>Your head and chest slots are empty. Visit the Outfitter to buy armor and food.</p>',btn('Find the shop',"lessonNext('supplies')"),'Character · '+esc(s.playerName))
- }
+ if(id==='equipment')return equipmentView()
  if(id==='gps')return show('Location','<p>'+esc(statusText||'GPS paused')+'</p><p>Stay on public paths and stop before interacting. You can play from nearby. No need to enter buildings or approach the water.</p><p>OpenFreeMap, Esri and local GIS services receive your IP and map area. The photo view requests the mapped shop area from Oregon OSIP or USGS. Exact GPS fixes stay in memory. A lit fire saves its approximate spot in this tab until expiry. Progress pauses above 25 m uncertainty.</p>',live()?btn('Pause GPS','stopGPS();hide()'):btn('Retry GPS','startGPS()'))
  if(id==='bag'){
-  const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",'slot'))
-  if(s.lesson==='bag'||s.lesson==='weapon'){
-   const weapon=s.lesson==='weapon',target=classWeapons[s.role]
+  const slots=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",worn(k)?'slot wearing':'slot'))
+  if(['bag','weapon','headgear'].includes(s.lesson)){
+   const guided=s.lesson!=='bag',target=s.lesson==='headgear'?'helm':classWeapons[s.role]
    const grid=Object.entries(items).filter(([k])=>s[k]>0).map(([k,[i,n]])=>btn(art(i)+'<b>'+s[k]+'</b><span>'+n+'</span>',"item('"+k+"')",k===target?'slot guideAction':'slot',k!==target)).join('')
-   return show('Backpack',notice(weapon?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',weapon?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
+   return show('Backpack',notice(guided?'Tap your '+items[target][1].toLowerCase()+', then Equip.':'Here are your first drops, logs, trout and iron ore.')+'<div class="grid lessonGrid">'+grid+'</div>',guided?'':btn('Find the shop',"lessonNext('shop')"),gold(s.gold)+' · First steps')
   }
-  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap an item to inspect or use it.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
+  show('Backpack',notice(msg)+'<div class="grid">'+slots.join('')+'<div class="slot empty"></div>'.repeat(Math.max(0,24-slots.length))+'</div><p>Tap gear to equip or remove it. A checkmark means it’s equipped.</p>',btn('Marketplace',"panel('market')"),gold(s.gold)+' • '+slots.length+' / 24 stacks')
  }
  if(id==='skills')return skillPanel()
- if(id==='equipment'){
-  show('Equipment',notice(msg)+model()+weaponSlots()+headSlots()+gear('body','armor'),btn('Outfitter',"panel('shop')")+btn('Character','character()',''),'Defense +'+armor()+' • '+s.hp+' / '+maxHP()+' HP')
- }
+
  if(['shop','market','guild'].includes(id)){
   const tabs='<div class="tabs">'+[['shop','Outfitter'],['market','Market'],['guild','Guilds']].map(([k,n])=>btn(n,"panel('"+k+"')",id===k?'active':'')).join('')+'</div>'
   let body=''
@@ -612,9 +631,10 @@ function buy(k){
   if(s.lesson)return lessonNext('complete')
   draw();return panel('shop','Five cooked trout added to your backpack.')
  }
- if(s.lesson==='supplies'&&k==='helm'&&!s.helm&&s.gold>=prices.helm)s.head=1
  if(!(k in prices)||prices[k]>s.gold||k!=='potions'&&s[k])return
- sound('coin');s.gold-=prices[k];s[k]++;draw();panel('shop',items[k][1]+' added to your backpack.')
+ sound('coin');s.gold-=prices[k];s[k]++
+ if(s.lesson==='supplies'&&k==='helm')return lessonNext('headgear')
+ draw();panel('shop',items[k][1]+' added to your backpack.')
 }
 function sellable(k){
  return Math.max(0,s[k]-Number(s.head===k||s.weapon===k))
@@ -629,10 +649,7 @@ function sell(k,one=false){
 function sellGear(k){
  return !s.lesson&&sellable(k)?btn('Sell one · '+gold(items[k][2]),"sell('"+k+"',true)",'buy'):''
 }
-function gear(slot,k){
- const [i,n]=items[k]
- return row(i,slot==='head'?'Head':'Chest',s[slot]?n:'Empty slot',btn(s[slot]?'Remove':s[k]?'Equip':'Shop',s[k]?"equip('"+k+"')":"panel('shop')",'buy'))
-}
+
 const hatClass={woodHelm:'Warrior',wizardHat:'Mage',leatherHelm:'Archer'}
 const goblinHats=Object.keys(hatClass)
 function checkHeadgear(){
@@ -647,16 +664,7 @@ function goblinLoot(random=Math.random){
  for(const k of goblinHats)if(random()<.1)loot.push([k,1])
  return loot
 }
-function headSlots(){
- const choices=['helm',...goblinHats].filter(k=>s[k])
- if(!choices.length)return gear('head','helm')
- return choices.map(k=>{
-  const on=s.head===(k==='helm'?1:k)
-  const locked=k!=='helm'&&hatClass[k]!==s.role
-  const detail=k==='helm'?'+2 defense':hatClass[k]+' only · +5 Combat'
-  return row(items[k][0],items[k][1],(on?'Equipped · ':'')+detail,locked?btn('View',"item('"+k+"')",'buy'):btn(on?'Remove':'Equip',"equip('"+k+"')",'buy'))
- }).join('')
-}
+
 function equip(k){
  if(!s[k])return
  if(k==='armor')s.body=s.body?0:1
@@ -665,7 +673,9 @@ function equip(k){
   const id=k==='helm'?1:k
   s.head=s.head===id?0:id
  }else return
- sound('equip');draw();panel('equipment')
+ sound('equip')
+ if(s.lesson==='headgear'&&s.head===1)return lessonNext('supplies')
+ draw();panel('bag',items[k][1]+(worn(k)?' equipped.':' removed.'))
 }
 
 function item(k){
@@ -677,7 +687,7 @@ function item(k){
  if(starters[k])return show(items[k][1],art(items[k][0],'large')+'<p>'+starters[k]+' · +3 attack<br>All classes</p>',btn(s.weapon===k?'Remove':'Equip',"wearWeapon('"+k+"')")+sellGear(k)+btn('Back',"panel('bag')",''))
  if(k==='bigLogs')return campPanel()
  const [i,n,c]=items[k],eat=Object.prototype.hasOwnProperty.call(restores,k),wear=k==='helm'||k==='armor'
- show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?'Wear this in Equipment.':'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn('Equipment',"panel('equipment')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
+ show(n,art(i,'large')+'<p>Owned × '+s[k]+'<br>'+(eat?'Restores '+restores[k]+(k==='ether'?' MP':' HP'):wear?(k==='helm'?'+2 defense · Head':'+4 defense · Chest'):'Market value · '+gold(c)+' each')+'</p>',(eat?btn('Use',"consume('"+k+"')",'primary',k==='ether'?s.mana>=100:s.hp>=maxHP()):wear?btn(worn(k)?'Remove':'Equip',"equip('"+k+"')"):btn('Market',"panel('market')"))+btn('Back',"panel('bag')",''))
 }
 
 const restores={cooked:20,fish:20,bandages:20,potions:45,ether:40}
