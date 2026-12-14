@@ -906,7 +906,6 @@ function onSites(list,scouting){
  if(s.lesson)return
  if(scouting||!validFix()||document.hidden)return
  const inn=list.find(o=>o.kind==='inn'&&!o.test&&inReach(o))
- if(inn)recoverAt=inn
  if(!inn){if(!list.some(o=>o.id===arrival&&window.realm.range(o)<85))arrival='';return}
  if(list.some(o=>o.id===arrival&&window.realm.range(o)<85)||$('sheet').open||engaged())return
  arrival=inn.id
@@ -1345,18 +1344,37 @@ function inspectSite(k){
  if(k===4)return show('Timber shed','<p>This marks a small mapped building. Its real use is unknown.</p>',btn('Nearby','nearbyPanel()'))
  show(['Building footprint','Wayside tavern','Large building'][k],'<p>Buildings follow mapped footprints. Look for a tankard or boss marker to visit a tavern.</p>',btn('Nearby','nearbyPanel()'))
 }
-let photoURL='',recoverAt=null
+let photoURL=''
 const cooldown=id=>Math.max(0,(s.claims[id]||0)-Date.now())
 const clockText=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 function hearth(){
- if(document.hidden||engaged())return false
- if(!campingHere()&&(!recoverAt||(recoverAt.test&&(!$('sheet').open||!$('resting')||active!==recoverAt))||!inReach(recoverAt)||bossFor(recoverAt.id)))return false
+ const v=inInn(visit)?visit:null
+ const paused=document.hidden||engaged()
  const hp=s.hp,mp=s.mana
- s.hp=Math.min(maxHP(),s.hp+Math.ceil(maxHP()/10))
- s.mana=Math.min(100,s.mana+10)
+ if(v){
+  if(!v.view.dataset.seated||paused||!inReach(v.site)||bossFor(v.site.id)){
+   v.lastRest=null
+   return false
+  }
+  // One percent per six seconds. UI refreshes never advance the clock.
+  const now=Date.now()
+  if(v.lastRest==null||now<v.lastRest)v.lastRest=now
+  const ticks=Math.floor((now-v.lastRest)/6000)
+  if(!ticks)return true
+  v.lastRest+=6000*ticks
+  const cap=maxHP(),points=(v.hpRemainder||0)+cap*ticks
+  s.hp=Math.min(cap,hp+Math.floor(points/100))
+  v.hpRemainder=s.hp===cap?0:points%100
+  s.mana=Math.min(100,mp+ticks)
+ }else{
+  if(paused||!campingHere())return false
+  s.hp=Math.min(maxHP(),hp+Math.ceil(maxHP()/10))
+  s.mana=Math.min(100,mp+10)
+ }
  if(s.hp!==hp||s.mana!==mp)draw()
  return true
 }
+document.addEventListener('visibilitychange',()=>{if(visit)visit.lastRest=null})
 function innMeter(key,label){
  return `<div class="innMeter ${key}"><div class="innFill" id="${key}Fill"></div><span class="innShine" id="${key}Shine"></span><strong>${label}</strong><span id="${key}Value"></span><span class="innGain" id="${key}Gain"></span></div>`
 }
@@ -1376,7 +1394,8 @@ function updateInn(){
  if(!inInn(v))return
  paintInnMeter('innHP',s.hp,maxHP(),hp)
  paintInnMeter('innMP',s.mana,100,mp)
- $('resting').textContent=!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':s.hp>=maxHP()?'Restoring mana':s.mana>=100?'Restoring health':'Restoring health and mana'
+ const seated=!!v.view.dataset.seated
+ $('resting').textContent=!seated?'Sit to recover · 10% per minute':!ready?'Recovery paused':s.hp>=maxHP()&&s.mana>=100?'Fully restored':'Recovering · 10% per minute'
  const wait=cooldown(v.site.id),near=inReach(v.site)&&!bossFor(v.site.id)
  if(!wait&&v.phase==='seated'&&v.view.dataset.opened){delete v.view.dataset.opened;$('drops').innerHTML=''}
  const action=$('innAction')
@@ -1391,7 +1410,6 @@ function inInn(v){
  return !!v&&visit===v&&active===v.site&&$('sheet').open&&$('innStage')===v.view
 }
 function innView(o){
- recoverAt=o
  const sheet=$('sheet')
  show('The Golden Stag','','')
  sheet.classList.add('duel','innScene')
