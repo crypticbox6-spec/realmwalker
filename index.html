@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="waiting" lang="en" data-release="76"><meta charset="utf-8">
+<html class="waiting" lang="en" data-release="77"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#171109">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -891,6 +891,9 @@ dialog:has(.storefront) .tabs{margin:4px auto 9px}
  #innDock{padding:2px;width:min(96%,420px)}
  #sheet .innMenu{bottom:calc(var(--safeB) + 59px);max-height:48dvh}
 }
+.row .questTier{display:block;width:fit-content;border-radius:6px;padding:2px 7px;margin:0 0 4px;border:1px solid #e7bc655e;background:linear-gradient(120deg,#6c50294d,#30271e88);color:#ffda8a;font:750 11px/1.3 var(--ui);letter-spacing:.6px;text-transform:uppercase}
+.row:has(.questTier) .reward{white-space:nowrap;font-variant-numeric:tabular-nums}
+.row:has(.questTier) .meter{margin-top:5px}
 </style>
 <main>
 <header><div id="statusStack"><button id="profile" onclick="character()"><i><canvas width="128" height="128" id="portrait"></canvas></i><span><span id="level"></span><span id="health"><b id="hp"></b></span><span id="mana"><b id="mp"></b></span><span id="coins"></span></span></button>
@@ -915,5 +918,5 @@ dialog:has(.storefront) .tabs{margin:4px auto 9px}
 <div class="tradeBar"><button aria-label="Back" onclick="innBack()">←</button><small id="tradeGold"></small><button aria-label="Close menu" onclick="closeInnTrade()">×</button></div>
 <div id="tradeList"></div></dialog>
 <dialog id="lootDetail" aria-labelledby="lootName"><button id="lootClose" aria-label="Close item details" onclick="document.getElementById('lootDetail').close()">×</button><small>Item details</small><div id="lootScroll"><h2 id="lootName"></h2><div id="lootInfo"></div><form method="dialog"><button class="primary">Back</button></form></div></dialog>
-<script src="map.js?v=76"></script><script src="game.js?v=76"></script>
+<script src="map.js?v=77"></script><script src="game.js?v=77"></script>
 </html>

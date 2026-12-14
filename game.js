@@ -603,34 +603,49 @@ function newResource(skill,earned){
  return ' · Unlocked '+({fishing:species,wood:treeNames,mining:oreNames})[skill][i]
 }
 const quests=[
- ['trail','First steps','Walk 100 m',5,100,20],
- ['timber','Timber for the inn','Chop 3 trees',3,3,25],
- ['ore','Under the ridge','Mine 3 rocks',8,3,30],
- ['made','The apprentice','Craft 2 items',7,2,35],
- ['angler','River supper','Catch 3 fish',4,3,25],
- ['knocks','A warm welcome','Collect tavern loot twice',5,2,20],
- ['duel','Stand your ground','Land 5 attacks',0,5,20],
- ['archer','Keep watch','Win 5 encounters',0,5,20],
- ['spell','Hold the line','Brace 4 times',0,4,25],
- ['boss','Break the siege','Defeat a tavern boss',6,1,150]
+ ['trail','First steps','Walk # m',5,100,20],
+ ['timber','Timber for the inn','Chop # trees',3,3,25],
+ ['ore','Under the ridge','Mine # rocks',8,3,30],
+ ['made','The apprentice','Craft # items',7,2,35],
+ ['angler','River supper','Catch # fish',4,3,25],
+ ['knocks','A warm welcome','Collect tavern loot # times',5,2,20],
+ ['duel','Stand your ground','Land # attacks',0,5,20],
+ ['archer','Keep watch','Win # encounters',0,5,20],
+ ['spell','Hold the line','Brace # times',0,4,25],
+ ['boss','Break the siege','Defeat # tavern bosses',6,1,150]
 ]
 function progress(k,n=1){s.tally[k]=(s.tally[k]||0)+n}
-const ready=q=>!s.rewarded[q[0]]&&(s.tally[q[0]]||0)>=q[4]
+// Older saves used true for the first claim. Keep lifetime totals, including overflow.
+const tiersClaimed=id=>Number(s.rewarded[id]||0)
+function questState([id,,,icon,base,coins]){
+ const claimed=tiersClaimed(id),scale=2**claimed
+ const lifetime=Math.max(s.tally[id]||0,id==='archer'?s.kills:0)
+ const total=base*scale,prior=base*(scale-1)
+ const count=Math.max(0,Math.min(total,Math.floor(lifetime-prior)))
+ return {tier:claimed+1,count,total,reward:coins*scale,ready:count===total}
+}
+const ready=q=>questState(q).ready
 function journal(msg=''){
  enterMenu('journal',journal)
  if(['quests','class'].includes(s.lesson))return lessonJournal()
  const mentor=s.role||classQuest()?row(20,'Choose your class',s.role?'Training complete · '+s.role:'Speak to Rowan, the waving trailkeeper.',s.role?'<span class="done">✓ Done</span>':btn('Talk','meetRowan()','buy')):''
- const completed=Number(!!s.role)+quests.filter(q=>s.rewarded[q[0]]).length
- const sorted=quests.slice().sort((a,b)=>Number(ready(b))-Number(ready(a))||Number(!!s.rewarded[a[0]])-Number(!!s.rewarded[b[0]]))
+ const completed=quests.reduce((n,[id])=>n+tiersClaimed(id),0)
+ const sorted=quests.slice().sort((a,b)=>Number(ready(b))-Number(ready(a)))
  show('Quest journal',notice(msg)+mentor+sorted.map(q=>{
-  const [id,title,goal,i,total,coins]=q,done=s.rewarded[id],count=Math.min(total,Math.floor(s.tally[id]||0))
-  return row(20+i,title,goal+' · '+count+'/'+total+bar(count,total),done?'<span class="done">✓ Done</span>':ready(q)?btn('Claim '+gold(coins),"claimQuest('"+id+"')",'buy'):'<span class="reward">'+gold(coins)+'</span>')
- }).join(''),' ',completed+' / '+(quests.length+Number(!!mentor))+' complete')
+  const [id,title,goal,i]=q,{tier,count,total,reward,ready}=questState(q)
+  const objective=id==='boss'&&total===1?'Defeat 1 tavern boss':goal.replace('#',total.toLocaleString())
+  const label='<span class="questTier">Tier '+tier+'</span>'+title
+  const detail=objective+'<br>'+count.toLocaleString()+' / '+total.toLocaleString()+bar(count,total)
+  return row(20+i,label,detail,ready?btn('Claim '+gold(reward),"claimQuest('"+id+"',"+tier+")",'buy'):'<span class="reward">'+gold(reward)+'</span>')
+ }).join(''),' ',completed+' tier'+(completed===1?'':'s')+' claimed')
 }
-function claimQuest(id){
+function claimQuest(id,expectedTier){
  const q=quests.find(q=>q[0]===id)
- if(!q||!ready(q))return
- sound('reward');s.rewarded[id]=true;s.gold+=q[5];draw();journal(q[1]+' · +'+gold(q[5]))
+ if(!q||s.lesson)return
+ const {tier,reward,ready}=questState(q)
+ if(!ready||expectedTier!=null&&expectedTier!==tier)return
+ sound('reward');s.rewarded[id]=tier;s.gold+=reward
+ draw();journal(q[1]+' · Tier '+tier+' complete · +'+gold(reward))
 }
 const recipes=[
  ['bandages',{pelts:1},15],['potions',{fish:1,logs:1},20],['ether',{gems:1},25],
